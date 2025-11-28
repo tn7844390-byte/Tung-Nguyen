@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Layout } from './components/Layout';
 import { Dashboard } from './components/Dashboard';
@@ -9,6 +10,7 @@ import { Schedule } from './components/Schedule';
 import { ProfessionalPlan } from './components/ProfessionalPlan';
 import { VideoLibrary } from './components/VideoLibrary';
 import { RubricsManager } from './components/RubricsManager';
+import { SecurityMonitor } from './components/SecurityMonitor';
 import { Login } from './components/Login';
 import { RoleSelection } from './components/RoleSelection';
 import { AppRoute, UserProfile, UserRole } from './types';
@@ -35,7 +37,10 @@ const App: React.FC = () => {
 
   const handleRoleSelected = (role: UserRole) => {
     if (user) {
-      setUser({ ...user, role });
+      const updatedUser = { ...user, role };
+      setUser(updatedUser);
+      // Update in storage as well to persist the view change during session
+      localStorage.setItem('tm_auth_user', JSON.stringify(updatedUser));
     }
   };
 
@@ -64,6 +69,8 @@ const App: React.FC = () => {
         return <VideoLibrary />;
       case AppRoute.RUBRICS:
         return <RubricsManager />;
+      case AppRoute.SECURITY:
+        return <SecurityMonitor />;
       default:
         return <Dashboard onNavigate={setCurrentRoute} />;
     }
@@ -94,6 +101,7 @@ const App: React.FC = () => {
       onNavigate={setCurrentRoute} 
       user={user}
       onLogout={handleLogout}
+      onRoleChange={handleRoleSelected}
     >
       {renderContent()}
     </Layout>

@@ -29,7 +29,8 @@ export enum AppRoute {
   SCHEDULE = 'schedule',
   PROFESSIONAL_PLAN = 'professional-plan',
   VIDEO_LIBRARY = 'video-library',
-  RUBRICS = 'rubrics-manager'
+  RUBRICS = 'rubrics-manager',
+  SECURITY = 'security-monitor'
 }
 
 export interface LessonPlanConfig {
@@ -103,6 +104,16 @@ export interface SavedRubric {
     grade: string;
     content: string;
     createdAt: string;
+}
+
+// Security Types
+export interface LoginActivity {
+    id: string;
+    timestamp: string;
+    device: string;
+    ip: string;
+    location: string;
+    status: 'success' | 'suspicious' | 'failed';
 }
 
 // Auth Types

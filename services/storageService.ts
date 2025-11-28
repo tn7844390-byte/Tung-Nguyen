@@ -1,5 +1,5 @@
 
-import { Student, SavedLessonPlan, SavedGame, ScheduleItem, PlanDocument, VideoItem, SavedRubric } from '../types';
+import { Student, SavedLessonPlan, SavedGame, ScheduleItem, PlanDocument, VideoItem, SavedRubric, LoginActivity } from '../types';
 
 const STORAGE_KEYS = {
   STUDENTS: 'tm_students',
@@ -9,7 +9,8 @@ const STORAGE_KEYS = {
   PLANS: 'tm_professional_plans',
   VIDEOS: 'tm_video_library',
   RUBRICS: 'tm_rubrics',
-  GRADE_FILTERS: 'tm_grade_filters' // New key for view state
+  GRADE_FILTERS: 'tm_grade_filters',
+  LOGIN_HISTORY: 'tm_login_history'
 };
 
 export const storageService = {
@@ -112,5 +113,48 @@ export const storageService = {
   saveRubric: (item: SavedRubric) => {
       const list = storageService.getRubrics();
       localStorage.setItem(STORAGE_KEYS.RUBRICS, JSON.stringify([item, ...list]));
+  },
+
+  // Login History
+  getLoginHistory: (): LoginActivity[] => {
+      try {
+          const data = localStorage.getItem(STORAGE_KEYS.LOGIN_HISTORY);
+          return data ? JSON.parse(data) : [];
+      } catch { return []; }
+  },
+  saveLoginHistory: (item: LoginActivity) => {
+      const list = storageService.getLoginHistory();
+      // Keep only last 20 entries
+      const newList = [item, ...list].slice(0, 20);
+      localStorage.setItem(STORAGE_KEYS.LOGIN_HISTORY, JSON.stringify(newList));
+  },
+
+  // --- BACKUP & RESTORE SYSTEM ---
+  exportAllData: (): string => {
+      const backup: Record<string, any> = {};
+      Object.values(STORAGE_KEYS).forEach(key => {
+          const data = localStorage.getItem(key);
+          if (data) {
+              backup[key] = JSON.parse(data);
+          }
+      });
+      // Also backup user profile
+      const user = localStorage.getItem('tm_auth_user');
+      if(user) backup['tm_auth_user'] = JSON.parse(user);
+      
+      return JSON.stringify(backup, null, 2);
+  },
+
+  importAllData: (jsonString: string): boolean => {
+      try {
+          const backup = JSON.parse(jsonString);
+          Object.keys(backup).forEach(key => {
+             localStorage.setItem(key, JSON.stringify(backup[key]));
+          });
+          return true;
+      } catch (e) {
+          console.error("Import failed", e);
+          return false;
+      }
   }
 };

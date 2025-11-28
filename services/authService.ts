@@ -1,4 +1,6 @@
-import { UserProfile, UserRole } from '../types';
+
+import { UserProfile, UserRole, LoginActivity } from '../types';
+import { storageService } from './storageService';
 
 const STORAGE_KEY_USER = 'tm_auth_user';
 
@@ -16,6 +18,17 @@ export const authService = {
   loginWithGoogle: async (): Promise<UserProfile> => {
     return new Promise((resolve) => {
       setTimeout(() => {
+        // Record Login Activity
+        const activity: LoginActivity = {
+            id: Date.now().toString(),
+            timestamp: new Date().toISOString(),
+            device: navigator.platform || 'Unknown Device',
+            ip: '192.168.1.' + Math.floor(Math.random() * 255), // Mock IP
+            location: 'Hanoi, Vietnam',
+            status: 'success'
+        };
+        storageService.saveLoginHistory(activity);
+
         // Check if we have a user stored in "DB" (localStorage) to persist role across reloads
         const stored = localStorage.getItem(STORAGE_KEY_USER);
         if (stored) {

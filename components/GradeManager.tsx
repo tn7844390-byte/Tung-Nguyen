@@ -1,8 +1,9 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Student } from '../types';
+import { Student, UserRole } from '../types';
 import { storageService } from '../services/storageService';
-import { Trash2, Save, ClipboardPaste, AlertCircle, X, Check, Filter, Wand2, Sparkles } from 'lucide-react';
+import { authService } from '../services/authService';
+import { Trash2, Save, ClipboardPaste, AlertCircle, X, Check, Filter, Wand2, Sparkles, HelpCircle, Lock } from 'lucide-react';
 
 export const GradeManager: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
@@ -14,7 +15,10 @@ export const GradeManager: React.FC = () => {
   // Initial state setup
   const [filterBlock, setFilterBlock] = useState('Khối 6');
   const [filterClass, setFilterClass] = useState('6.1');
-  const [filterSubject, setFilterSubject] = useState('GDCD');
+  const [filterSubject, setFilterSubject] = useState('Giáo dục công dân');
+
+  // Role State
+  const [isReadOnly, setIsReadOnly] = useState(false);
 
   // GDPT 2018 Subject List (Updated with Local Education)
   const subjectsList = [
@@ -26,7 +30,13 @@ export const GradeManager: React.FC = () => {
 
   // Load Data AND View State on mount
   useEffect(() => {
-    // 1. Load Students
+    // 1. Check Role
+    const user = authService.getCurrentUser();
+    if (user && user.role !== UserRole.TEACHER) {
+        setIsReadOnly(true);
+    }
+
+    // 2. Load Students
     const loadedStudents = storageService.getStudents();
     if (loadedStudents && Array.isArray(loadedStudents)) {
         setStudents(loadedStudents);
@@ -34,17 +44,25 @@ export const GradeManager: React.FC = () => {
         setStudents([]); 
     }
 
-    // 2. Load Filters (Restore previous session)
+    // 3. Load Filters (Restore previous session)
     const savedFilters = storageService.getGradeFilters();
     if (savedFilters) {
         setFilterBlock(savedFilters.block);
         setFilterSubject(savedFilters.subject);
-        // We set filterClass directly here to avoid the useEffect below resetting it incorrectly
         if(savedFilters.className) {
             setFilterClass(savedFilters.className);
         }
     }
   }, []);
+
+  // SMART LOGIC: Auto-switch Subject based on Grade Block for this specific teacher
+  useEffect(() => {
+      if (filterBlock === 'Khối 6') {
+          setFilterSubject('Giáo dục công dân');
+      } else if (filterBlock === 'Khối 9') {
+          setFilterSubject('Giáo dục địa phương');
+      }
+  }, [filterBlock]);
 
   // Persist View State whenever filters change
   useEffect(() => {
@@ -70,7 +88,6 @@ export const GradeManager: React.FC = () => {
   }, [filterBlock]);
 
   // Intelligent Class Reset
-  // Only reset class if the current filterClass is NOT in the new list (e.g., switched from 6.10 to 9.x, where 9.10 might not exist)
   useEffect(() => {
       if (currentClassOptions.length > 0) {
           if (!currentClassOptions.includes(filterClass)) {
@@ -78,32 +95,6 @@ export const GradeManager: React.FC = () => {
           }
       }
   }, [currentClassOptions, filterClass]);
-
-  // COMMENT BANK (Standardized)
-  const commentsHigh = [
-      "Có tư duy tốt, tích cực phát biểu xây dựng bài.",
-      "Chăm ngoan, hoàn thành xuất sắc các nhiệm vụ học tập.",
-      "Nắm vững kiến thức, có khả năng vận dụng sáng tạo.",
-      "Học tập nghiêm túc, là tấm gương tốt cho các bạn.",
-      "Tiến bộ vượt bậc, có ý thức tự giác cao.",
-      "Sôi nổi trong giờ học, bài làm trình bày sạch đẹp."
-  ];
-  const commentsMid = [
-      "Có ý thức học tập, cần tích cực phát biểu hơn.",
-      "Nắm được kiến thức cơ bản, cần cẩn thận hơn khi làm bài.",
-      "Chăm chỉ, hòa đồng, cần cố gắng hơn ở các bài tập khó.",
-      "Học lực khá, cần phát huy thêm tinh thần tự học.",
-      "Có tiến bộ, cần tập trung hơn trong giờ học.",
-      "Hoàn thành bài tập đầy đủ, cần chủ động hơn."
-  ];
-  const commentsLow = [
-      "Cần cố gắng nhiều hơn trong học tập.",
-      "Chú ý nghe giảng và làm bài tập về nhà đầy đủ hơn.",
-      "Cần rèn luyện thêm phương pháp tự học.",
-      "Chưa tập trung trong giờ học, cần nỗ lực hơn.",
-      "Cần ôn lại kiến thức căn bản để theo kịp chương trình.",
-      "Cần tích cực hơn và nhờ thầy cô hỗ trợ khi chưa hiểu bài."
-  ];
 
   const saveDataImmediately = (newStudents: Student[]) => {
       setStudents(newStudents);
@@ -113,6 +104,20 @@ export const GradeManager: React.FC = () => {
   const calculateAvg = (s: Student) => {
       return ((s.scores.tx1 + s.scores.tx2 + s.scores.gk*2 + s.scores.ck*3)/7);
   };
+
+  const commentsHigh = [
+      "Có tư duy tốt, tích cực phát biểu xây dựng bài.",
+      "Chăm ngoan, hoàn thành xuất sắc các nhiệm vụ học tập.",
+      "Nắm vững kiến thức, có khả năng vận dụng sáng tạo."
+  ];
+  const commentsMid = [
+      "Có ý thức học tập, cần tích cực phát biểu hơn.",
+      "Nắm được kiến thức cơ bản, cần cẩn thận hơn khi làm bài."
+  ];
+  const commentsLow = [
+      "Cần cố gắng nhiều hơn trong học tập.",
+      "Chú ý nghe giảng và làm bài tập về nhà đầy đủ hơn."
+  ];
 
   const getRandomComment = (score: number) => {
       let bank = commentsLow;
@@ -129,8 +134,8 @@ export const GradeManager: React.FC = () => {
   );
 
   const handleAutoCommentAll = () => {
+      if(isReadOnly) return;
       const updated = students.map(s => {
-          // Only update visible students that have empty comments
           if (s.className === filterClass && (!s.comment || s.comment.trim() === '')) {
               const avg = calculateAvg(s);
               return { ...s, comment: getRandomComment(avg) };
@@ -142,6 +147,7 @@ export const GradeManager: React.FC = () => {
   };
 
   const handleAutoCommentOne = (id: string) => {
+      if(isReadOnly) return;
       const updated = students.map(s => {
           if (s.id === id) {
               const avg = calculateAvg(s);
@@ -153,6 +159,7 @@ export const GradeManager: React.FC = () => {
   };
 
   const handlePasteClick = async () => {
+    if(isReadOnly) return;
     try {
         const text = await navigator.clipboard.readText();
         if (text && text.trim().length > 0) {
@@ -172,9 +179,8 @@ export const GradeManager: React.FC = () => {
         if (!cleanRow) return null;
         const cols = cleanRow.split('\t');
         
-        // Structure: STT | Mã | Tên | TX1 | TX2 | GK | CK | ĐTB | Nhận xét
-        if (cols[1]?.toLowerCase().includes('mã') || cols[2]?.toLowerCase().includes('tên')) return null;
         if (cols.length < 3) return null;
+        if (cols[1]?.toLowerCase().includes('mã') || cols[2]?.toLowerCase().includes('tên')) return null;
 
         const code = cols[1]?.trim();
         const name = cols[2]?.trim();
@@ -191,29 +197,25 @@ export const GradeManager: React.FC = () => {
             id: Date.now().toString() + idx + Math.random().toString(36).substr(2, 9),
             code: code || `HS${Date.now()}${idx}`,
             name: name || 'Chưa nhập tên',
-            className: filterClass, // Auto-assign to current selected class
+            className: filterClass, 
             scores: {
                 tx1: p(cols[3]),
                 tx2: p(cols[4]),
                 gk: p(cols[5]),
                 ck: p(cols[6])
             },
-            comment: cols[8] || '' 
+            comment: cols[8] || ''
         };
     }).filter((s): s is Student => s !== null);
 
     if (newStudents.length > 0) {
-        // We filter out existing students of THIS class to avoid duplicates if pasting again, 
-        // OR we just append. Let's append but check ID collision (unlikely with Date.now).
-        // A better approach for "Paste": Replaces the class list or Appends?
-        // Appending allows partial updates.
         const updatedList = [...students, ...newStudents];
         saveDataImmediately(updatedList);
         alert(`Đã thêm thành công ${newStudents.length} học sinh vào lớp ${filterClass}!`);
         setIsPasteModalOpen(false);
         setPasteContent('');
     } else {
-        alert("Không nhận diện được dữ liệu. Vui lòng kiểm tra lại cấu trúc cột (Tab-separated).");
+        alert("Không nhận diện được dữ liệu. Vui lòng kiểm tra lại cấu trúc cột (Tab-separated): STT | Mã | Tên | ĐĐGtx1 | ĐĐGtx2 | ĐĐGgk | ĐĐGck | ĐTB | Nhận xét");
     }
   };
 
@@ -226,12 +228,14 @@ export const GradeManager: React.FC = () => {
   };
 
   const handleScoreChange = (id: string, field: keyof Student['scores'], value: string) => {
+      if(isReadOnly) return;
       const num = parseFloat(value) || 0;
       const updated = students.map(s => s.id === id ? {...s, scores: {...s.scores, [field]: num}} : s);
       saveDataImmediately(updated);
   };
 
   const handleCommentChange = (id: string, value: string) => {
+      if(isReadOnly) return;
       const updated = students.map(s => s.id === id ? {...s, comment: value} : s);
       saveDataImmediately(updated);
   };
@@ -254,22 +258,29 @@ export const GradeManager: React.FC = () => {
       });
   };
 
-  const handleSaveManual = () => {
-      storageService.saveStudents(students);
-      alert("Đã lưu toàn bộ dữ liệu vào hệ thống!");
-  };
-
+  // State for Confirmation Modal
   const [confirmAction, setConfirmAction] = useState<{type: 'delete' | 'save' | null, count?: number}>({type: null});
 
   const triggerDelete = () => {
-      if (selectedIds.length === 0) return;
+      if (isReadOnly || selectedIds.length === 0) return;
       setConfirmAction({type: 'delete', count: selectedIds.length});
   }
 
-  const confirmDelete = () => {
-       const remaining = students.filter(s => !selectedIds.includes(s.id));
-       saveDataImmediately(remaining);
-       setSelectedIds([]);
+  const triggerSave = () => {
+      if (isReadOnly) return;
+      setConfirmAction({type: 'save'});
+  }
+
+  const executeAction = () => {
+       if (confirmAction.type === 'delete') {
+           const remaining = students.filter(s => !selectedIds.includes(s.id));
+           saveDataImmediately(remaining);
+           setSelectedIds([]);
+           alert("Đã xóa dữ liệu thành công.");
+       } else if (confirmAction.type === 'save') {
+           storageService.saveStudents(students);
+           alert("Đã lưu toàn bộ dữ liệu vào hệ thống an toàn!");
+       }
        setConfirmAction({type: null});
   }
 
@@ -305,49 +316,57 @@ export const GradeManager: React.FC = () => {
          </div>
       </div>
 
-      {/* 2. Action Bar */}
-      <div className="px-6 py-4 bg-white border-b border-slate-200 flex justify-end items-center shadow-sm z-10">
-         <div className="flex gap-4">
-            {/* 3D ACTION BUTTONS */}
-            <button 
-                onClick={handleAutoCommentAll} 
-                className="flex items-center gap-2 px-5 py-2.5 bg-[#8b5cf6] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#7c3aed] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#7c3aed] active:translate-y-[2px] active:shadow-none transition-all"
-            >
-                <Sparkles className="w-4 h-4 text-yellow-300"/> Nhận xét tự động
-            </button>
-            <button 
-                onClick={handlePasteClick} 
-                className="flex items-center gap-2 px-5 py-2.5 bg-[#107c41] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#0b5c30] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#0b5c30] active:translate-y-[2px] active:shadow-none transition-all"
-            >
-                <ClipboardPaste className="w-4 h-4"/> Dán Excel
-            </button>
-            <button 
-                onClick={triggerDelete} 
-                className={`flex items-center gap-2 px-5 py-2.5 bg-[#d83b01] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#a82b00] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#a82b00] active:translate-y-[2px] active:shadow-none transition-all ${selectedIds.length === 0 ? 'opacity-70 cursor-not-allowed' : ''}`}
-            >
-                <Trash2 className="w-4 h-4"/> Xóa ({selectedIds.length})
-            </button>
-            <button 
-                onClick={handleSaveManual} 
-                className="flex items-center gap-2 px-5 py-2.5 bg-[#0078d4] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#005a9e] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#005a9e] active:translate-y-[2px] active:shadow-none transition-all"
-            >
-                <Save className="w-4 h-4"/> Lưu lại
-            </button>
-         </div>
-      </div>
+      {/* 2. Action Bar - HIDDEN IN READ ONLY MODE */}
+      {!isReadOnly && (
+          <div className="px-6 py-4 bg-white border-b border-slate-200 flex justify-end items-center shadow-sm z-10">
+            <div className="flex gap-4">
+                <button 
+                    onClick={handleAutoCommentAll} 
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#8b5cf6] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#7c3aed] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#7c3aed] active:translate-y-[2px] active:shadow-none transition-all"
+                >
+                    <Sparkles className="w-4 h-4 text-yellow-300"/> Nhận xét tự động
+                </button>
+                <button 
+                    onClick={handlePasteClick} 
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#107c41] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#0b5c30] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#0b5c30] active:translate-y-[2px] active:shadow-none transition-all"
+                >
+                    <ClipboardPaste className="w-4 h-4"/> Dán Excel
+                </button>
+                <button 
+                    onClick={triggerDelete} 
+                    className={`flex items-center gap-2 px-5 py-2.5 bg-[#d83b01] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#a82b00] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#a82b00] active:translate-y-[2px] active:shadow-none transition-all ${selectedIds.length === 0 ? 'opacity-70 cursor-not-allowed' : ''}`}
+                >
+                    <Trash2 className="w-4 h-4"/> Xóa ({selectedIds.length})
+                </button>
+                <button 
+                    onClick={triggerSave} 
+                    className="flex items-center gap-2 px-5 py-2.5 bg-[#0078d4] text-white text-sm font-bold rounded-xl shadow-[0_4px_0_#005a9e] hover:translate-y-[-2px] hover:shadow-[0_6px_0_#005a9e] active:translate-y-[2px] active:shadow-none transition-all"
+                >
+                    <Save className="w-4 h-4"/> Lưu lại
+                </button>
+            </div>
+          </div>
+      )}
 
       {/* 3. Table */}
-      <div className="flex-1 overflow-auto custom-scrollbar bg-slate-50">
+      <div className="flex-1 overflow-auto custom-scrollbar bg-slate-50 relative">
+        {isReadOnly && (
+            <div className="sticky top-14 left-0 right-0 bg-yellow-100 border-b border-yellow-200 px-4 py-2 text-yellow-800 text-sm font-bold flex items-center justify-center gap-2 z-10">
+                <Lock className="w-4 h-4"/> Chế độ xem: Bạn không có quyền chỉnh sửa sổ điểm.
+            </div>
+        )}
         <table className="w-full border-collapse text-sm">
            <thead className="bg-[#0078d4] text-white sticky top-0 z-20 shadow-md">
               <tr>
                  <th className="border-r border-blue-400/30 p-3 w-12 text-center" rowSpan={2}>
-                     <input 
-                        type="checkbox" 
-                        onChange={toggleSelectAll} 
-                        checked={filteredStudents.length > 0 && selectedIds.length === filteredStudents.length}
-                        className="cursor-pointer w-5 h-5 accent-white/20"
-                     />
+                     {!isReadOnly && (
+                        <input 
+                            type="checkbox" 
+                            onChange={toggleSelectAll} 
+                            checked={filteredStudents.length > 0 && selectedIds.length === filteredStudents.length}
+                            className="cursor-pointer w-5 h-5 accent-white/20"
+                        />
+                     )}
                  </th>
                  <th className="border-r border-blue-400/30 p-3 w-14 text-center font-bold" rowSpan={2}>STT</th>
                  <th className="border-r border-blue-400/30 p-3 w-32 text-center font-bold" rowSpan={2}>Mã định danh</th>
@@ -366,38 +385,42 @@ export const GradeManager: React.FC = () => {
            <tbody className="bg-white">
               {filteredStudents.map((s, idx) => {
                   const avgVal = calculateAvg(s);
-                  const avg = avgVal.toFixed(1);
+                  const hasScores = s.scores.tx1 !== 0 || s.scores.tx2 !== 0 || s.scores.gk !== 0 || s.scores.ck !== 0;
+                  const avg = hasScores ? avgVal.toFixed(1) : '';
+                  
                   const isSelected = selectedIds.includes(s.id);
                   return (
                     <tr key={s.id} className={`group transition-all border-b border-slate-100 ${isSelected ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
                         <td className="border-r border-slate-100 text-center p-3">
-                            <input type="checkbox" checked={isSelected} onChange={() => toggleSelectOne(s.id)} className="cursor-pointer w-4 h-4 accent-blue-600" />
+                            {!isReadOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleSelectOne(s.id)} className="cursor-pointer w-4 h-4 accent-blue-600" />}
                         </td>
                         <td className="border-r border-slate-100 text-center p-3 text-slate-500 font-medium">{idx+1}</td>
                         <td className="border-r border-slate-100 text-center p-3 font-mono text-slate-600 bg-slate-50/50">{s.code}</td>
                         <td className="border-r border-slate-100 p-3 font-bold text-slate-700">{s.name}</td>
                         <td className="border-r border-slate-100 p-0">
-                            <input type="number" className="w-full h-full text-center p-3 outline-none bg-transparent focus:bg-blue-50 focus:ring-2 focus:ring-inset focus:ring-blue-500 font-medium" value={s.scores.tx1 || ''} onChange={e=>handleScoreChange(s.id, 'tx1', e.target.value)} />
+                            <input readOnly={isReadOnly} type="number" className={`w-full h-full text-center p-3 outline-none bg-transparent focus:bg-blue-50 focus:ring-2 focus:ring-inset focus:ring-blue-500 font-medium ${isReadOnly ? 'cursor-default' : ''}`} value={s.scores.tx1 || ''} onChange={e=>handleScoreChange(s.id, 'tx1', e.target.value)} />
                         </td>
                         <td className="border-r border-slate-100 p-0">
-                            <input type="number" className="w-full h-full text-center p-3 outline-none bg-transparent focus:bg-blue-50 focus:ring-2 focus:ring-inset focus:ring-blue-500 font-medium" value={s.scores.tx2 || ''} onChange={e=>handleScoreChange(s.id, 'tx2', e.target.value)} />
+                            <input readOnly={isReadOnly} type="number" className={`w-full h-full text-center p-3 outline-none bg-transparent focus:bg-blue-50 focus:ring-2 focus:ring-inset focus:ring-blue-500 font-medium ${isReadOnly ? 'cursor-default' : ''}`} value={s.scores.tx2 || ''} onChange={e=>handleScoreChange(s.id, 'tx2', e.target.value)} />
                         </td>
                         <td className="border-r border-slate-100 p-0 bg-blue-50/30">
-                            <input type="number" className="w-full h-full text-center p-3 outline-none bg-transparent focus:bg-blue-100 focus:ring-2 focus:ring-inset focus:ring-blue-500 font-bold text-blue-700" value={s.scores.gk || ''} onChange={e=>handleScoreChange(s.id, 'gk', e.target.value)} />
+                            <input readOnly={isReadOnly} type="number" className={`w-full h-full text-center p-3 outline-none bg-transparent focus:bg-blue-100 focus:ring-2 focus:ring-inset focus:ring-blue-500 font-bold text-blue-700 ${isReadOnly ? 'cursor-default' : ''}`} value={s.scores.gk || ''} onChange={e=>handleScoreChange(s.id, 'gk', e.target.value)} />
                         </td>
                         <td className="border-r border-slate-100 p-0 bg-red-50/30">
-                            <input type="number" className="w-full h-full text-center p-3 outline-none bg-transparent focus:bg-red-100 focus:ring-2 focus:ring-inset focus:ring-red-500 font-bold text-red-600" value={s.scores.ck || ''} onChange={e=>handleScoreChange(s.id, 'ck', e.target.value)} />
+                            <input readOnly={isReadOnly} type="number" className={`w-full h-full text-center p-3 outline-none bg-transparent focus:bg-red-100 focus:ring-2 focus:ring-inset focus:ring-red-500 font-bold text-red-600 ${isReadOnly ? 'cursor-default' : ''}`} value={s.scores.ck || ''} onChange={e=>handleScoreChange(s.id, 'ck', e.target.value)} />
                         </td>
-                        <td className="border-r border-slate-100 text-center font-black text-slate-800 bg-slate-100">{avg === 'NaN' ? '' : avg}</td>
+                        <td className="border-r border-slate-100 text-center font-black text-slate-800 bg-slate-100">{avg}</td>
                         <td className="p-0 relative group/cell">
-                            <input type="text" className="w-full h-full p-3 pr-10 outline-none bg-transparent focus:bg-yellow-50 focus:ring-2 focus:ring-inset focus:ring-yellow-400 text-slate-600 text-sm" value={s.comment || ''} onChange={e=>handleCommentChange(s.id, e.target.value)} />
-                            <button 
-                                onClick={() => handleAutoCommentOne(s.id)}
-                                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/cell:opacity-100 p-1.5 hover:bg-purple-100 text-purple-600 rounded-md transition-all"
-                                title="Tạo nhận xét tự động"
-                            >
-                                <Wand2 className="w-4 h-4"/>
-                            </button>
+                            <input readOnly={isReadOnly} type="text" className={`w-full h-full p-3 pr-10 outline-none bg-transparent focus:bg-yellow-50 focus:ring-2 focus:ring-inset focus:ring-yellow-400 text-slate-600 text-sm ${isReadOnly ? 'cursor-default' : ''}`} value={s.comment || ''} onChange={e=>handleCommentChange(s.id, e.target.value)} />
+                            {!isReadOnly && (
+                                <button 
+                                    onClick={() => handleAutoCommentOne(s.id)}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/cell:opacity-100 p-1.5 hover:bg-purple-100 text-purple-600 rounded-md transition-all"
+                                    title="Tạo nhận xét tự động"
+                                >
+                                    <Wand2 className="w-4 h-4"/>
+                                </button>
+                            )}
                         </td>
                     </tr>
                   )
@@ -411,9 +434,11 @@ export const GradeManager: React.FC = () => {
                     <AlertCircle className="w-10 h-10 opacity-30"/>
                 </div>
                 <p className="text-xl font-bold text-slate-500">Danh sách lớp {filterClass} trống</p>
-                <div className="mt-4 flex flex-col items-center gap-2">
-                    <p className="text-sm">Nhấn nút <strong className="text-[#107c41]">Dán Excel</strong> phía trên để nhập dữ liệu.</p>
-                </div>
+                {!isReadOnly && (
+                    <div className="mt-4 flex flex-col items-center gap-2">
+                        <p className="text-sm">Nhấn nút <strong className="text-[#107c41]">Dán Excel</strong> phía trên để nhập dữ liệu.</p>
+                    </div>
+                )}
             </div>
         )}
       </div>
@@ -421,22 +446,32 @@ export const GradeManager: React.FC = () => {
       {/* Confirmation Modal */}
       {confirmAction.type && (
           <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
-              <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full animate-scale-in text-center">
-                  <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Trash2 className="w-8 h-8"/>
+              <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full animate-scale-in text-center border-t-8 border-transparent" 
+                   style={{borderColor: confirmAction.type === 'delete' ? '#ef4444' : '#0078d4'}}>
+                  
+                  <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${confirmAction.type === 'delete' ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}`}>
+                      {confirmAction.type === 'delete' ? <Trash2 className="w-8 h-8"/> : <Check className="w-8 h-8"/>}
                   </div>
-                  <h3 className="text-xl font-bold text-slate-800 mb-2">Xác nhận xóa?</h3>
-                  <p className="text-slate-500 mb-6">Bạn có chắc chắn muốn xóa {confirmAction.count} học sinh đã chọn? Hành động này không thể hoàn tác.</p>
-                  <div className="flex gap-3 justify-center">
+                  
+                  <h3 className="text-xl font-bold text-slate-800 mb-2">
+                      {confirmAction.type === 'delete' ? 'Xác nhận xóa?' : 'Xác nhận lưu?'}
+                  </h3>
+                  
+                  <div className="flex gap-3 justify-center mt-6">
                       <button onClick={() => setConfirmAction({type: null})} className="px-5 py-2.5 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Hủy bỏ</button>
-                      <button onClick={confirmDelete} className="px-5 py-2.5 bg-red-600 text-white font-bold rounded-xl shadow-lg hover:bg-red-700 transition-colors">Đồng ý xóa</button>
+                      <button 
+                        onClick={executeAction} 
+                        className={`px-5 py-2.5 text-white font-bold rounded-xl shadow-lg transition-colors ${confirmAction.type === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-[#0078d4] hover:bg-[#005a9e]'}`}
+                      >
+                        {confirmAction.type === 'delete' ? 'Đồng ý xóa' : 'Đồng ý lưu'}
+                      </button>
                   </div>
               </div>
           </div>
       )}
 
       {/* Paste Modal */}
-      {isPasteModalOpen && (
+      {isPasteModalOpen && !isReadOnly && (
           <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
               <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-8 animate-scale-in border-t-8 border-[#107c41]">
                   <div className="flex justify-between items-start mb-6">

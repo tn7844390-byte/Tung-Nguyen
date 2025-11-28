@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+
+import React, { useRef, useState } from 'react';
 import { AppRoute, UserProfile, UserRole } from '../types';
-import { BookOpen, Gamepad2, Users, Library, LogOut, Menu, X, Bell, UserCircle, CalendarDays, Briefcase, Video, Edit3, LayoutDashboard, ClipboardList } from 'lucide-react';
+import { BookOpen, Gamepad2, Users, Library, LogOut, Menu, X, Bell, UserCircle, CalendarDays, Briefcase, Video, Edit3, LayoutDashboard, ClipboardList, ChevronDown, GraduationCap, School } from 'lucide-react';
 import { AIAssistant } from './AIAssistant';
 
 interface LayoutProps {
@@ -8,11 +9,13 @@ interface LayoutProps {
   onNavigate: (route: AppRoute) => void;
   user: UserProfile;
   onLogout: () => void;
+  onRoleChange: (role: UserRole) => void;
   children: React.ReactNode;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, user, onLogout, children }) => {
+export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, user, onLogout, onRoleChange, children }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const [isRoleMenuOpen, setIsRoleMenuOpen] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const handleAvatarClick = () => {
@@ -38,7 +41,7 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, user, 
   };
 
   const getNavItems = () => {
-    // Logo is now integrated into the first item "Tổng quan"
+    // Common item
     const menuItems = [
         { id: AppRoute.DASHBOARD, label: 'Tổng quan', icon: <LayoutDashboard className="w-5 h-5" />, color: 'text-indigo-600', activeGradient: 'from-indigo-600 to-blue-600' }
     ];
@@ -54,11 +57,36 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, user, 
         { id: AppRoute.GRADE_MANAGER, label: 'Quản Lý Điểm', icon: <Users className="w-5 h-5" />, color: 'text-emerald-600', activeGradient: 'from-emerald-500 to-green-600' },
         { id: AppRoute.RESOURCE_HUB, label: 'Kho Tài Nguyên', icon: <Library className="w-5 h-5" />, color: 'text-amber-600', activeGradient: 'from-amber-500 to-orange-500' },
       );
+    } 
+    else if (user.role === UserRole.STUDENT) {
+        menuItems.push(
+            { id: AppRoute.VIDEO_LIBRARY, label: 'Video bài học', icon: <Video className="w-5 h-5" />, color: 'text-pink-600', activeGradient: 'from-pink-500 to-rose-500' },
+            { id: AppRoute.GAME_CREATOR, label: 'Trò chơi ôn tập', icon: <Gamepad2 className="w-5 h-5" />, color: 'text-purple-600', activeGradient: 'from-purple-600 to-violet-600' },
+            { id: AppRoute.GRADE_MANAGER, label: 'Xem điểm số', icon: <Users className="w-5 h-5" />, color: 'text-emerald-600', activeGradient: 'from-emerald-500 to-green-600' },
+            { id: AppRoute.RESOURCE_HUB, label: 'Thư viện tài liệu', icon: <Library className="w-5 h-5" />, color: 'text-amber-600', activeGradient: 'from-amber-500 to-orange-500' },
+        );
     }
+    else if (user.role === UserRole.PARENT) {
+        menuItems.push(
+            { id: AppRoute.SCHEDULE, label: 'Lịch học tập', icon: <CalendarDays className="w-5 h-5" />, color: 'text-rose-600', activeGradient: 'from-rose-500 to-red-600' },
+            { id: AppRoute.GRADE_MANAGER, label: 'Sổ liên lạc', icon: <Users className="w-5 h-5" />, color: 'text-emerald-600', activeGradient: 'from-emerald-500 to-green-600' },
+            { id: AppRoute.VIDEO_LIBRARY, label: 'Video bài giảng', icon: <Video className="w-5 h-5" />, color: 'text-pink-600', activeGradient: 'from-pink-500 to-rose-500' },
+        );
+    }
+
     return menuItems;
   };
 
   const navItems = getNavItems();
+
+  const getRoleLabel = () => {
+      switch(user.role) {
+          case UserRole.TEACHER: return "Giáo viên";
+          case UserRole.STUDENT: return "Học sinh";
+          case UserRole.PARENT: return "Phụ huynh";
+          default: return "Người dùng";
+      }
+  }
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
@@ -66,7 +94,7 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, user, 
       <aside className="w-72 bg-slate-200 hidden md:flex flex-col shadow-xl z-20 border-r border-slate-300 relative">
         
         {/* User Profile Section */}
-        <div className="p-6 border-b border-slate-300 flex flex-col items-center justify-center bg-slate-200/50 backdrop-blur-sm">
+        <div className="p-6 border-b border-slate-300 flex flex-col items-center justify-center bg-slate-200/50 backdrop-blur-sm relative z-20">
             <input 
                 type="file" 
                 ref={avatarInputRef} 
@@ -86,8 +114,35 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, user, 
                     <Edit3 className="w-3 h-3"/>
                 </div>
             </div>
-            <h3 className="mt-3 font-extrabold text-slate-800 text-lg tracking-tight">{user.name}</h3>
-            <p className="text-xs text-indigo-700 font-bold bg-indigo-100 px-3 py-1 rounded-full mt-2 border border-indigo-200">Giáo viên</p>
+            <h3 className="mt-3 font-extrabold text-slate-800 text-lg tracking-tight text-center">{user.name}</h3>
+            
+            {/* Role Switcher Dropdown */}
+            <div className="relative mt-2">
+                <button 
+                    onClick={() => setIsRoleMenuOpen(!isRoleMenuOpen)}
+                    className="text-xs flex items-center gap-1 text-indigo-700 font-bold bg-indigo-100 px-3 py-1 rounded-full border border-indigo-200 uppercase tracking-wider hover:bg-indigo-200 transition-colors"
+                >
+                    {getRoleLabel()} <ChevronDown className="w-3 h-3"/>
+                </button>
+                
+                {isRoleMenuOpen && (
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-200 p-1 z-50 animate-fade-in-up">
+                        <div className="text-[10px] uppercase font-bold text-slate-400 px-3 py-2 border-b border-slate-50">Chuyển chế độ xem</div>
+                        <button onClick={() => {onRoleChange(UserRole.TEACHER); setIsRoleMenuOpen(false)}} className="w-full text-left px-3 py-2 text-sm font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg flex items-center gap-2 transition-colors">
+                            <GraduationCap className="w-4 h-4"/> Giáo viên
+                        </button>
+                        <button onClick={() => {onRoleChange(UserRole.STUDENT); setIsRoleMenuOpen(false)}} className="w-full text-left px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 rounded-lg flex items-center gap-2 transition-colors">
+                            <School className="w-4 h-4"/> Học sinh
+                        </button>
+                        <button onClick={() => {onRoleChange(UserRole.PARENT); setIsRoleMenuOpen(false)}} className="w-full text-left px-3 py-2 text-sm font-bold text-slate-700 hover:bg-amber-50 hover:text-amber-700 rounded-lg flex items-center gap-2 transition-colors">
+                            <Users className="w-4 h-4"/> Phụ huynh
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* Click outside overlay for dropdown */}
+            {isRoleMenuOpen && <div className="fixed inset-0 z-40" onClick={() => setIsRoleMenuOpen(false)}></div>}
         </div>
 
         <nav className="flex-1 p-4 space-y-2 overflow-y-auto custom-scrollbar bg-slate-200">

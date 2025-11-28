@@ -8,10 +8,10 @@ export const VideoLibrary: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  // Filter States
+  // Filter States - Defaulting to user's main subject
   const [block, setBlock] = useState('Khối 6');
   const [className, setClassName] = useState('6.1');
-  const [subject, setSubject] = useState('GDCD');
+  const [subject, setSubject] = useState('Giáo dục công dân');
 
   const [videos, setVideos] = useState<VideoItem[]>([]);
 
@@ -104,12 +104,13 @@ export const VideoLibrary: React.FC = () => {
                 <option>9.1</option><option>9.2</option>
             </select>
             <select value={subject} onChange={e => setSubject(e.target.value)} className="p-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-pink-500 outline-none">
-                <option>GDCD</option>
+                <option>Giáo dục công dân</option>
                 <option>Toán</option>
                 <option>Ngữ Văn</option>
                 <option>Lịch Sử</option>
                 <option>Địa Lý</option>
                 <option>KHTN</option>
+                <option>Giáo dục địa phương</option>
             </select>
        </div>
 

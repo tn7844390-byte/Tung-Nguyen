@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { generate5512Lesson, generateSlides, generateTestMatrix } from '../services/geminiService';
 import { LessonPlanConfig, SlidePage } from '../types';
@@ -16,11 +17,12 @@ export const LessonPlanner: React.FC = () => {
   const [slideMode, setSlideMode] = useState<'design' | 'image' | 'docs' | 'code'>('design');
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
 
+  // Updated Default Config for GDCD 6 Teacher
   const [config, setConfig] = useState<LessonPlanConfig>({
-    topic: 'Văn minh lúa nước',
+    topic: 'Tự hào truyền thống gia đình dòng họ',
     grade: 'Lớp 6',
     duration: '45 phút',
-    objectives: 'Hiểu được nguồn gốc và ý nghĩa'
+    objectives: 'Giúp học sinh hiểu và tự hào về truyền thống tốt đẹp của gia đình.'
   });
 
   const templates = [
@@ -82,7 +84,7 @@ export const LessonPlanner: React.FC = () => {
           case 'image': return "Mô tả hình ảnh bạn muốn tạo...";
           case 'docs': return "Mô tả tài liệu bạn muốn soạn thảo...";
           case 'code': return "Mô tả đoạn mã bạn muốn viết...";
-          default: return "Mô tả ý tưởng của bạn để tôi hiện thực hóa (VD: Bài giảng Lịch sử lớp 6 về Ai Cập cổ đại)";
+          default: return "Mô tả ý tưởng của bạn để tôi hiện thực hóa (VD: Bài giảng GDCD 6 - Yêu thương con người)";
       }
   }
 
