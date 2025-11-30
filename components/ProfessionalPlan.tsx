@@ -15,45 +15,14 @@ export const ProfessionalPlan: React.FC = () => {
   const [editorContent, setEditorContent] = useState('');
   const [editorTitle, setEditorTitle] = useState('');
 
-  // Initial Data (Only if storage is empty)
-  const INITIAL_DOCS: PlanDocument[] = [
-      { 
-          id: '1', 
-          name: "Ke_hoach_nam_hoc_2024_2025.doc", 
-          date: "10/09/2024", 
-          size: "12 KB", 
-          categoryIdx: 0,
-          type: 'doc',
-          content: "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nKẾ HOẠCH NĂM HỌC 2024 - 2025\n\nI. ĐẶC ĐIỂM TÌNH HÌNH\n1. Thuận lợi: ...\n2. Khó khăn: ...\n\nII. MỤC TIÊU CHUNG\n- Nâng cao chất lượng giáo dục toàn diện.\n- Đẩy mạnh ứng dụng CNTT trong dạy học."
-      },
-      { 
-          id: '2', 
-          name: "Phan_cong_chuyen_mon_HK1.xls", 
-          date: "15/09/2024", 
-          size: "8 KB", 
-          categoryIdx: 4,
-          type: 'xls',
-          content: "STT\tHọ tên\tChuyên môn\tLớp dạy\n1\tNguyễn Thanh Tùng\tGDCD\t6.1, 6.2, 7.1\n2\tTrần Thị Mai\tToán\t8.1, 9.2"
-      },
-      {
-          id: '4',
-          name: "Cong_van_huong_dan_nhiem_vu_nam_hoc.doc",
-          date: "05/09/2024",
-          size: "25 KB",
-          categoryIdx: 5, 
-          type: 'doc',
-          content: "BỘ GIÁO DỤC VÀ ĐÀO TẠO\n\nCÔNG VĂN\nV/v Hướng dẫn thực hiện nhiệm vụ năm học..."
-      }
-  ];
-
   // Load from Storage
   useEffect(() => {
       const saved = storageService.getPlans();
       if (saved.length > 0) {
           setFiles(saved);
       } else {
-          setFiles(INITIAL_DOCS);
-          storageService.savePlans(INITIAL_DOCS);
+        // Fallback or empty initialization if needed, but storageService handles initial seed
+        setFiles([]);
       }
   }, []);
 

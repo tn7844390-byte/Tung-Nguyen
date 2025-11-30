@@ -1,0 +1,85 @@
+{
+  "actions": [
+    {
+      "name": "createUser",
+      "method": "PATCH",
+      "endpoint": "/users/{uid}",
+      "description": "Creates or updates a user profile. Uses PATCH to support upsert behavior.",
+      "parameters": [
+        { "name": "uid", "in": "path", "required": true },
+        { "name": "updateMask.fieldPaths", "in": "query", "value": "name,email,role,lastLogin" }
+      ],
+      "body": {
+        "fields": {
+          "name": { "stringValue": "{name}" },
+          "email": { "stringValue": "{email}" },
+          "role": { "stringValue": "{role}" },
+          "lastLogin": { "timestampValue": "{timestamp}" }
+        }
+      }
+    },
+    {
+      "name": "getUser",
+      "method": "GET",
+      "endpoint": "/users/{uid}",
+      "description": "Fetches a user profile by UID."
+    },
+    {
+      "name": "createLog",
+      "method": "POST",
+      "endpoint": "/logs",
+      "description": "Creates a new audit log entry.",
+      "body": {
+        "fields": {
+          "uid": { "stringValue": "{uid}" },
+          "action": { "stringValue": "{action}" },
+          "timestamp": { "timestampValue": "{timestamp}" },
+          "metadata": { "mapValue": "{metadataObject}" }
+        }
+      }
+    },
+    {
+      "name": "updateUserData",
+      "method": "PATCH",
+      "endpoint": "/user_data/{uid}",
+      "description": "Updates personal user data.",
+      "body": {
+        "fields": {
+          "preferences": { "mapValue": "{preferencesObject}" },
+          "personalInfo": { "mapValue": "{infoObject}" }
+        }
+      }
+    },
+    {
+      "name": "createClass",
+      "method": "POST",
+      "endpoint": "/classes",
+      "description": "Creates a new class.",
+      "body": {
+        "fields": {
+          "className": { "stringValue": "{className}" },
+          "teacherId": { "stringValue": "{teacherId}" },
+          "createdAt": { "timestampValue": "{timestamp}" }
+        }
+      }
+    },
+    {
+      "name": "listClassesByTeacher",
+      "method": "POST",
+      "endpoint": ":runQuery",
+      "description": "Lists all classes where teacherId matches.",
+      "body": {
+        "structuredQuery": {
+          "from": [{ "collectionId": "classes" }],
+          "where": {
+            "fieldFilter": {
+              "field": { "fieldPath": "teacherId" },
+              "op": "EQUAL",
+              "value": { "stringValue": "{teacherId}" }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageSquare, X, Send, Sparkles, Loader2, Minimize2 } from 'lucide-react';
 import { chatWithAssistant } from '../services/geminiService';

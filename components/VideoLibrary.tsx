@@ -15,21 +15,13 @@ export const VideoLibrary: React.FC = () => {
 
   const [videos, setVideos] = useState<VideoItem[]>([]);
 
-  // Initial Mock Data (only used if storage is empty)
-  const INITIAL_VIDEOS: VideoItem[] = [
-      { id: '1', title: "Bài 4: Tôn trọng sự thật - GDCD 6", duration: "12:30", views: "1.2k", block: "Khối 6", className: "6.1", subject: "GDCD", thumbnail: "https://source.unsplash.com/400x225/?classroom" },
-      { id: '2', title: "Bài 1: Tự hào truyền thống - GDCD 6", duration: "08:45", views: "850", block: "Khối 6", className: "6.2", subject: "GDCD", thumbnail: "https://source.unsplash.com/400x225/?student" },
-      { id: '3', title: "Toán 6: Tập hợp số tự nhiên", duration: "45:00", views: "2.1k", block: "Khối 6", className: "6.1", subject: "Toán", thumbnail: "https://source.unsplash.com/400x225/?math" },
-      { id: '4', title: "Lịch sử 7: Đại Cồ Việt", duration: "15:20", views: "300", block: "Khối 7", className: "7.1", subject: "Lịch Sử", thumbnail: "https://source.unsplash.com/400x225/?history" },
-  ];
-
   useEffect(() => {
       const saved = storageService.getVideos();
       if (saved.length > 0) {
           setVideos(saved);
       } else {
-          setVideos(INITIAL_VIDEOS);
-          storageService.saveVideos(INITIAL_VIDEOS);
+        // Fallback handled by storageService initialization
+        setVideos([]);
       }
   }, []);
 

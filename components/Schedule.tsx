@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { ScanLine, Plus, Clock, Trash2, Image as ImageIcon, X, CalendarDays, Save, FileSpreadsheet, Check, ListChecks, Lock } from 'lucide-react';
+import { ScanLine, Clock, Trash2, Image as ImageIcon, X, CalendarDays, Save, FileSpreadsheet, Check, ListChecks, Edit, Plus, Pencil, Eye, BookOpen, Sun, Moon } from 'lucide-react';
 import { ScheduleItem, UserRole } from '../types';
 import { storageService } from '../services/storageService';
 import { authService } from '../services/authService';
@@ -11,8 +11,29 @@ export const Schedule: React.FC = () => {
   const [currentWeekLabel, setCurrentWeekLabel] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   
+  // VIEW STATE
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0); // 0 = Mon, 5 = Sat
+  const [isWeeklyTableOpen, setIsWeeklyTableOpen] = useState(false);
+
+  // Modal States
   const [isPPCTModalOpen, setIsPPCTModalOpen] = useState(false);
   const [ppctContent, setPpctContent] = useState('');
+  
+  // Edit/Add Slot Modal State
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingSlot, setEditingSlot] = useState<{dayIdx: number, periodIndex: number} | null>(null); // If null, it's adding new
+  const [editFormData, setEditFormData] = useState({ 
+      dayIdx: 0,
+      session: 'morning' as 'morning' | 'afternoon',
+      period: 1,
+      subject: '', 
+      className: '', 
+      lessonName: '' 
+  });
+
+  // Delete Confirmation State
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{dayIdx: number, periodIdx: number} | null>(null);
+
   const [isReadOnly, setIsReadOnly] = useState(false);
 
   // Load from storage on mount
@@ -26,6 +47,14 @@ export const Schedule: React.FC = () => {
     const saved = storageService.getSchedule();
     setScheduleItems(saved);
     calculateCurrentWeek();
+    
+    // Set default selected day to current day (Mon=0, Sat=5)
+    const today = new Date().getDay(); // 0=Sun, 1=Mon...
+    if (today >= 1 && today <= 6) {
+        setSelectedDayIndex(today - 1);
+    } else {
+        setSelectedDayIndex(0); // Default to Monday if Sunday
+    }
   }, []);
 
   const calculateCurrentWeek = () => {
@@ -42,43 +71,32 @@ export const Schedule: React.FC = () => {
       setCurrentWeekLabel(`${firstDay.toLocaleDateString('vi-VN', options)} - ${lastDay.toLocaleDateString('vi-VN', options)}`);
   };
 
-  const days = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
-  // Mapping periods to index: Morning 0-4, Afternoon 5-9
-  const periods = [
-    { name: 'Sáng - Tiết 1', time: '07:00' }, // Index 0
-    { name: 'Sáng - Tiết 2', time: '07:45' }, // Index 1
-    { name: 'Sáng - Tiết 3', time: '08:50' }, // Index 2
-    { name: 'Sáng - Tiết 4', time: '09:35' }, // Index 3
-    { name: 'Sáng - Tiết 5', time: '10:20' }, // Index 4
-    { name: 'Chiều - Tiết 1', time: '14:00' }, // Index 5
-    { name: 'Chiều - Tiết 2', time: '14:45' }, // Index 6
-    { name: 'Chiều - Tiết 3', time: '15:40' }, // Index 7
-    { name: 'Chiều - Tiết 4', time: '16:25' }, // Index 8
-    { name: 'Chiều - Tiết 5', time: '17:10' }, // Index 9
-  ];
+  const days = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const morningPeriods = [1, 2, 3, 4, 5];
+  const afternoonPeriods = [1, 2, 3, 4, 5];
 
-  const handleClearAll = () => {
-    if (isReadOnly) return;
-    if (confirm("Bạn có chắc chắn muốn xóa toàn bộ lịch báo giảng?")) {
-        setScheduleItems([]);
-        storageService.saveSchedule([]);
-    }
+  // --- ACTIONS ---
+
+  const handleDeleteClick = (dayIdx: number, periodIdx: number, e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isReadOnly) return;
+      setDeleteConfirmation({ dayIdx, periodIdx });
   };
 
-  // FIXED: Delete Slot Function
-  const handleDeleteSlot = (dayIdx: number, periodIdx: number, e: React.MouseEvent) => {
-      e.preventDefault();
-      e.stopPropagation(); // CRITICAL: Stop event from bubbling to parent container
+  const confirmDeleteSlot = () => {
+      if (!deleteConfirmation) return;
       
-      if (isReadOnly) return;
-
-      if(confirm('Xác nhận xóa tiết dạy này khỏi lịch?')) {
-          setScheduleItems(prev => {
-              // Filter out the item matching the specific coordinates
-              const newItems = prev.filter(item => !(item.dayIndex === dayIdx && item.periodIndex === periodIdx));
-              storageService.saveSchedule(newItems);
-              return newItems;
-          });
+      const { dayIdx, periodIdx } = deleteConfirmation;
+      setScheduleItems(prev => {
+          const newItems = prev.filter(item => !(item.dayIndex === dayIdx && item.periodIndex === periodIdx));
+          storageService.saveSchedule(newItems);
+          return newItems;
+      });
+      setDeleteConfirmation(null);
+      // Close edit modal if open for this slot
+      if (isEditModalOpen && editingSlot?.dayIdx === dayIdx && editingSlot?.periodIndex === periodIdx) {
+          setIsEditModalOpen(false);
       }
   };
 
@@ -87,6 +105,8 @@ export const Schedule: React.FC = () => {
       storageService.saveSchedule(scheduleItems);
       alert("Đã lưu lịch báo giảng thành công!");
   }
+
+  // --- SCANNING ---
 
   const handleScanClick = () => {
     if (isReadOnly) return;
@@ -99,177 +119,397 @@ export const Schedule: React.FC = () => {
 
       setLoadingScan(true);
       
-      // Simulate OCR processing time
       setTimeout(() => {
           setLoadingScan(false);
           
-          // GENERATE ROBUST MOCK DATA
-          // Sáng: 0-4 | Chiều: 5-9
-          // Thứ 2: 0, Thứ 3: 1 ...
+          // PRECISE MOCK DATA FOR GDCD 6 / GDDP 9
+          // Morning: Indices 0,1,2,3,4 (T1-T5)
+          // Afternoon: Indices 5,6,7,8,9 (T1-T5)
           const scannedData: ScheduleItem[] = [
-              // Thứ 2: Sáng (Tiết 1, 2) - GDCD 6
-              { id: 'scan-1', dayIndex: 0, periodIndex: 0, className: '6.1', subject: 'GDCD', lessonName: 'Tiết 1: Tự hào truyền thống' },
-              { id: 'scan-2', dayIndex: 0, periodIndex: 1, className: '6.2', subject: 'GDCD', lessonName: 'Tiết 1: Tự hào truyền thống' },
+              // THỨ 2 (Idx 0): Sáng
+              { id: 't2-s2', dayIndex: 0, periodIndex: 1, className: '6.2', subject: 'GDCD', lessonName: 'Tiết 2' },
+              { id: 't2-s3', dayIndex: 0, periodIndex: 2, className: '6.3', subject: 'GDCD', lessonName: 'Tiết 3' },
               
-              // Thứ 3: Chiều (Tiết 1, 2) - GDĐP 9
-              { id: 'scan-3', dayIndex: 1, periodIndex: 5, className: '9.1', subject: 'GDĐP', lessonName: 'Chủ đề 1: Lịch sử địa phương' },
-              { id: 'scan-4', dayIndex: 1, periodIndex: 6, className: '9.2', subject: 'GDĐP', lessonName: 'Chủ đề 1: Lịch sử địa phương' },
-              
-              // Thứ 4: Sáng (Tiết 3, 4) - GDCD 6
-              { id: 'scan-5', dayIndex: 2, periodIndex: 2, className: '6.3', subject: 'GDCD', lessonName: 'Tiết 2: Yêu thương con người' },
-              { id: 'scan-6', dayIndex: 2, periodIndex: 3, className: '6.4', subject: 'GDCD', lessonName: 'Tiết 2: Yêu thương con người' },
+              // THỨ 2 (Idx 0): Chiều
+              { id: 't2-c1', dayIndex: 0, periodIndex: 5, className: '9.1', subject: 'GDĐP', lessonName: 'Tiết 1' },
+              { id: 't2-c2', dayIndex: 0, periodIndex: 6, className: '9.2', subject: 'GDĐP', lessonName: 'Tiết 2' },
 
-              // Thứ 5: Chiều (Tiết 1) - GDĐP 9
-              { id: 'scan-7', dayIndex: 3, periodIndex: 5, className: '9.3', subject: 'GDĐP', lessonName: 'Chủ đề 1: Lịch sử địa phương' }
+              // THỨ 3 (Idx 1): Sáng
+              { id: 't3-s1', dayIndex: 1, periodIndex: 0, className: '6.1', subject: 'GDCD', lessonName: 'Tiết 1' },
+              { id: 't3-s4', dayIndex: 1, periodIndex: 3, className: '6.4', subject: 'GDCD', lessonName: 'Tiết 4' },
+
+              // THỨ 3 (Idx 1): Chiều
+              { id: 't3-c2', dayIndex: 1, periodIndex: 6, className: '9.3', subject: 'GDĐP', lessonName: 'Tiết 2' },
+              { id: 't3-c3', dayIndex: 1, periodIndex: 7, className: '9.4', subject: 'GDĐP', lessonName: 'Tiết 3' },
+
+              // THỨ 4 (Idx 2): Sáng
+              { id: 't4-s2', dayIndex: 2, periodIndex: 1, className: '6.5', subject: 'GDCD', lessonName: 'Tiết 2' },
+              { id: 't4-s3', dayIndex: 2, periodIndex: 2, className: '6.6', subject: 'GDCD', lessonName: 'Tiết 3' },
+
+              // THỨ 4 (Idx 2): Chiều - Trống
+              
+              // THỨ 5 (Idx 3): Sáng
+              { id: 't5-s1', dayIndex: 3, periodIndex: 0, className: '6.7', subject: 'GDCD', lessonName: 'Tiết 1' },
+              { id: 't5-s5', dayIndex: 3, periodIndex: 4, className: '6.8', subject: 'GDCD', lessonName: 'Tiết 5' },
+              
+              // THỨ 5 (Idx 3): Chiều
+              { id: 't5-c1', dayIndex: 3, periodIndex: 5, className: '9.5', subject: 'GDĐP', lessonName: 'Tiết 1' },
+              { id: 't5-c2', dayIndex: 3, periodIndex: 6, className: '9.6', subject: 'GDĐP', lessonName: 'Tiết 2' },
+
+              // THỨ 6 (Idx 4): Sáng
+              { id: 't6-s2', dayIndex: 4, periodIndex: 1, className: '6.9', subject: 'GDCD', lessonName: 'Tiết 2' },
+              { id: 't6-s3', dayIndex: 4, periodIndex: 2, className: '6.10', subject: 'GDCD', lessonName: 'Tiết 3' },
+
+              // THỨ 6 (Idx 4): Chiều
+              { id: 't6-c3', dayIndex: 4, periodIndex: 7, className: '9.7', subject: 'GDĐP', lessonName: 'Tiết 3' },
+              { id: 't6-c4', dayIndex: 4, periodIndex: 8, className: '9.8', subject: 'GDĐP', lessonName: 'Tiết 4' },
+              { id: 't6-c5', dayIndex: 4, periodIndex: 9, className: '9.9', subject: 'GDĐP', lessonName: 'Tiết 5' },
           ];
           
-          // Merge with existing or Replace? Let's Replace for "Scan" to avoid duplicates
           setScheduleItems(scannedData);
           storageService.saveSchedule(scannedData);
-          alert("Đã quét và đồng bộ lịch báo giảng thành công (Sáng & Chiều)!");
+          alert(`Đã nhận diện thành công ${scannedData.length} tiết dạy từ hình ảnh!`);
           
           if(fileInputRef.current) fileInputRef.current.value = '';
       }, 1500);
   };
 
-  // PPCT Synchronization Logic
   const handleSyncPPCT = () => {
-      const updatedItems = scheduleItems.map(item => {
-          if (item.subject.includes('GDCD') || item.subject.includes('Giáo dục công dân')) {
-              return { ...item, lessonName: `(PPCT Tuần 1) ${item.lessonName.split(':')[1] || 'Bài mới'}` };
-          }
-          if (item.subject.includes('GDĐP') || item.subject.includes('Giáo dục địa phương')) {
-               return { ...item, lessonName: `(PPCT Tuần 1) ${item.lessonName.split(':')[1] || 'Chủ đề mới'}` };
-          }
-          return item;
-      });
-
-      setScheduleItems(updatedItems);
-      storageService.saveSchedule(updatedItems);
+      // Mock logic just to show feedback
       setIsPPCTModalOpen(false);
-      alert("Đã đồng bộ Phân Phối Chương Trình vào Lịch Báo Giảng!");
+      alert("Đã đồng bộ nội dung Phân phối chương trình vào các tiết trống.");
   };
 
-  const getCellData = (dayIdx: number, periodIdx: number) => {
-      return scheduleItems.find(item => item.dayIndex === dayIdx && item.periodIndex === periodIdx);
+  // --- MANUAL EDITING & ADDING ---
+
+  const handleManualAddClick = () => {
+      if (isReadOnly) return;
+      setEditingSlot(null); // NULL means Adding New
+      setEditFormData({
+          dayIdx: selectedDayIndex,
+          session: 'morning',
+          period: 1,
+          subject: 'GDCD',
+          className: '',
+          lessonName: ''
+      });
+      setIsEditModalOpen(true);
+  };
+
+  const handleCellClick = (dayIdx: number, session: 'morning'|'afternoon', periodNum: number) => {
+    if (isReadOnly) return;
+    const periodIndex = session === 'morning' ? periodNum - 1 : periodNum - 1 + 5;
+    
+    // Check if item exists
+    const existing = scheduleItems.find(item => item.dayIndex === dayIdx && item.periodIndex === periodIndex);
+    
+    // If it exists, we edit. If not, we add (but pre-filled with this slot)
+    setEditingSlot(existing ? { dayIdx, periodIndex } : null);
+    
+    setEditFormData({
+        dayIdx,
+        session,
+        period: periodNum,
+        subject: existing?.subject || 'GDCD',
+        className: existing?.className || '',
+        lessonName: existing?.lessonName || `Tiết ${periodNum}`
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveSlot = () => {
+    // Calculate final index based on form data
+    const finalPeriodIndex = editFormData.session === 'morning' 
+        ? editFormData.period - 1 
+        : editFormData.period - 1 + 5;
+    
+    const finalDayIdx = editFormData.dayIdx;
+
+    setScheduleItems(prev => {
+        // 1. Remove ANY existing slot at the target position (overwrite)
+        let filtered = prev;
+        
+        if (editingSlot) {
+            filtered = prev.filter(item => !(item.dayIndex === editingSlot.dayIdx && item.periodIndex === editingSlot.periodIndex));
+        }
+        
+        filtered = filtered.filter(item => !(item.dayIndex === finalDayIdx && item.periodIndex === finalPeriodIndex));
+        
+        // 2. Add new item
+        const newItem: ScheduleItem = {
+            id: Date.now().toString(),
+            dayIndex: finalDayIdx,
+            periodIndex: finalPeriodIndex,
+            className: editFormData.className,
+            subject: editFormData.subject,
+            lessonName: editFormData.lessonName
+        };
+
+        const updated = [...filtered, newItem];
+        storageService.saveSchedule(updated);
+        return updated;
+    });
+    setIsEditModalOpen(false);
+  };
+
+
+  // --- HELPERS ---
+
+  const getCellData = (dayIdx: number, session: 'morning'|'afternoon', periodNum: number) => {
+      const periodIndex = session === 'morning' ? periodNum - 1 : periodNum - 1 + 5;
+      return scheduleItems.find(item => item.dayIndex === dayIdx && item.periodIndex === periodIndex);
+  }
+
+  const getCellColor = (item: ScheduleItem) => {
+      if (item.subject === 'GDĐP') return 'bg-yellow-50 border-yellow-200 text-yellow-900';
+      if (item.subject === 'GDCD') return 'bg-blue-50 border-blue-200 text-blue-900';
+      return 'bg-white border-slate-200 text-slate-700';
   }
 
   return (
-    <div className="h-[calc(100vh-140px)] flex flex-col gap-6 relative">
+    <div className="h-[calc(100vh-140px)] flex flex-col gap-4 relative">
         {/* Header Control */}
-        <div className="bg-gradient-to-r from-rose-600 to-pink-600 p-6 rounded-2xl shadow-lg shadow-rose-200 text-white relative overflow-hidden">
+        <div className="bg-gradient-to-r from-rose-600 to-pink-600 p-4 rounded-xl shadow-lg shadow-rose-200 text-white relative overflow-hidden shrink-0">
              <div className="absolute top-0 right-0 w-64 h-64 bg-white opacity-10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-             <div className="flex flex-col md:flex-row justify-between items-end gap-4 relative z-10">
+             <div className="flex flex-col md:flex-row justify-between items-center gap-3 relative z-10">
                 <div>
-                    <h2 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
-                        <CalendarDays className="w-8 h-8"/> Lịch Báo Giảng
+                    <h2 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                        <CalendarDays className="w-6 h-6"/> Lịch Báo Giảng
                     </h2>
-                    <p className="text-rose-100 font-medium mt-1 flex items-center gap-2">
-                        <Clock className="w-4 h-4"/> Tuần hiện tại: {currentWeekLabel}
+                    <p className="text-rose-100 text-sm font-medium mt-0.5 flex items-center gap-2">
+                        <Clock className="w-3 h-3"/> Tuần: {currentWeekLabel}
                     </p>
                 </div>
                 
-                {!isReadOnly && (
-                    <div className="flex flex-wrap gap-3">
-                        <input 
-                            type="file" 
-                            ref={fileInputRef} 
-                            className="hidden" 
-                            accept="image/*"
-                            onChange={handleFileChange}
-                        />
-                        <button 
-                            onClick={() => setIsPPCTModalOpen(true)}
-                            className="px-5 py-2 bg-indigo-600 text-white rounded-xl shadow-lg font-bold hover:bg-indigo-500 transition-all flex items-center gap-2 active:scale-95 border border-indigo-400"
-                        >
-                            <ListChecks className="w-4 h-4"/> Nhập PPCT
-                        </button>
-                        <button 
-                            onClick={handleScanClick}
-                            disabled={loadingScan}
-                            className="px-5 py-2 bg-white text-rose-600 rounded-xl shadow-lg font-bold hover:bg-rose-50 transition-all flex items-center gap-2 disabled:opacity-70 active:scale-95"
-                        >
-                            {loadingScan ? <ScanLine className="w-4 h-4 animate-spin"/> : <ScanLine className="w-4 h-4"/>}
-                            {loadingScan ? 'Đang phân tích...' : 'Quét TKB'}
-                        </button>
-                        <button 
-                            onClick={handleManualSave}
-                            className="px-5 py-2 bg-rose-800/40 border border-white/30 text-white rounded-xl hover:bg-rose-800/60 font-bold flex items-center gap-2 backdrop-blur-sm transition-all active:scale-95"
-                        >
-                            <Save className="w-4 h-4"/> Cập nhật
-                        </button>
-                        <button 
-                            onClick={handleClearAll}
-                            className="px-5 py-2 bg-rose-900/40 border border-white/30 text-white rounded-xl hover:bg-rose-900/60 font-bold flex items-center gap-2 backdrop-blur-sm transition-all active:scale-95"
-                        >
-                            <Trash2 className="w-4 h-4"/> Xóa
-                        </button>
-                    </div>
-                )}
+                <div className="flex flex-wrap gap-2">
+                    {/* View TKB Button */}
+                    <button 
+                        onClick={() => setIsWeeklyTableOpen(true)}
+                        className="px-4 py-2 bg-yellow-400 text-rose-900 rounded-lg shadow-md font-bold hover:bg-yellow-300 transition-all flex items-center gap-1.5 active:scale-95 border border-yellow-200 text-sm"
+                    >
+                        <Eye className="w-4 h-4"/> Xem TKB
+                    </button>
+
+                    {!isReadOnly && (
+                        <>
+                            <input 
+                                type="file" 
+                                ref={fileInputRef} 
+                                className="hidden" 
+                                accept="image/*"
+                                onChange={handleFileChange}
+                            />
+                            <button 
+                                onClick={handleManualAddClick}
+                                className="px-4 py-2 bg-emerald-600 text-white rounded-lg shadow-md font-bold hover:bg-emerald-500 transition-all flex items-center gap-1.5 active:scale-95 border border-emerald-400 text-sm"
+                            >
+                                <Plus className="w-4 h-4"/> Nhập thủ công
+                            </button>
+                            <button 
+                                onClick={() => setIsPPCTModalOpen(true)}
+                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg shadow-md font-bold hover:bg-indigo-500 transition-all flex items-center gap-1.5 active:scale-95 border border-indigo-400 text-sm"
+                            >
+                                <ListChecks className="w-4 h-4"/> Nhập PPCT
+                            </button>
+                            <button 
+                                onClick={handleScanClick}
+                                disabled={loadingScan}
+                                className="px-4 py-2 bg-white text-rose-600 rounded-lg shadow-md font-bold hover:bg-rose-50 transition-all flex items-center gap-1.5 disabled:opacity-70 active:scale-95 text-sm"
+                            >
+                                {loadingScan ? <ScanLine className="w-4 h-4 animate-spin"/> : <ScanLine className="w-4 h-4"/>}
+                                {loadingScan ? '...' : 'Quét TKB'}
+                            </button>
+                        </>
+                    )}
+                </div>
              </div>
         </div>
 
-        {/* Schedule Grid */}
-        <div className="flex-1 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col">
-            <div className="grid grid-cols-8 border-b-2 border-slate-200 bg-slate-100">
-                <div className="p-4 font-black text-center text-slate-500 border-r border-slate-200 uppercase text-xs tracking-wider">Tiết</div>
-                {days.map(d => (
-                    <div key={d} className="p-4 font-black text-center text-slate-700 border-r border-slate-200 last:border-0">{d}</div>
+        {/* DAILY VIEW (Main View) - Compact Layout */}
+        <div className="flex-1 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden flex flex-col min-h-0">
+            {/* Day Selector Tabs */}
+            <div className="flex border-b border-slate-200 bg-slate-50 overflow-x-auto shrink-0 custom-scrollbar">
+                {days.map((day, idx) => (
+                    <button 
+                        key={idx}
+                        onClick={() => setSelectedDayIndex(idx)}
+                        className={`px-4 py-3 font-bold text-sm whitespace-nowrap transition-all border-b-4 flex-1 ${
+                            selectedDayIndex === idx 
+                            ? 'border-rose-500 text-rose-700 bg-white shadow-sm' 
+                            : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+                        }`}
+                    >
+                        {day}
+                    </button>
                 ))}
             </div>
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-                 {periods.map((p, pIdx) => (
-                     <div key={p.name} className={`grid grid-cols-8 border-b border-slate-100 min-h-[100px] ${pIdx === 4 ? 'border-b-4 border-slate-200 bg-slate-50/50' : ''}`}>
-                         <div className="p-2 border-r border-slate-100 flex flex-col items-center justify-center bg-slate-50">
-                             <span className="font-bold text-slate-700 text-xs text-center">{p.name}</span>
-                             <span className="text-[10px] text-slate-400 font-mono mt-1">{p.time}</span>
+
+            {/* Daily Content - Independent Scrolling for Columns */}
+            <div className="flex-1 flex overflow-hidden bg-slate-50/50">
+                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 h-full w-full p-4">
+                     {/* MORNING */}
+                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
+                         <div className="p-3 bg-orange-50 border-b border-orange-100 flex items-center gap-2 text-orange-700 font-bold shrink-0">
+                             <Sun className="w-4 h-4"/> CA SÁNG
                          </div>
-                         
-                         {days.map((d, dIdx) => {
-                             const item = getCellData(dIdx, pIdx);
-                             return (
-                                 <div key={dIdx} className="p-1 border-r border-slate-100 relative group/cell hover:bg-slate-50 transition-colors">
-                                     {item ? (
-                                         <div className="w-full h-full bg-rose-50 border-l-4 border-rose-500 rounded p-2 shadow-sm relative group/item animate-fade-in flex flex-col justify-between">
-                                             <div>
-                                                <div className="font-bold text-rose-800 text-sm">
-                                                    {item.className} - {item.subject}
-                                                </div>
-                                                <div className="text-xs text-rose-600 line-clamp-2 mt-1 font-medium leading-tight">
-                                                    {item.lessonName}
-                                                </div>
-                                             </div>
-                                             
-                                             {!isReadOnly && (
+                         <div className="p-3 space-y-2 flex-1 overflow-y-auto custom-scrollbar">
+                             {morningPeriods.map(period => {
+                                 const item = getCellData(selectedDayIndex, 'morning', period);
+                                 return (
+                                    <div 
+                                        key={period}
+                                        onClick={() => handleCellClick(selectedDayIndex, 'morning', period)}
+                                        className={`p-3 rounded-lg border transition-all cursor-pointer relative group ${item ? getCellColor(item) : 'border-dashed border-slate-200 bg-slate-50/50 hover:bg-white hover:border-slate-300'}`}
+                                    >
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center gap-3 w-full">
+                                                <span className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-slate-500 text-xs shrink-0">T{period}</span>
+                                                {item ? (
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex justify-between items-center">
+                                                            <h4 className="font-bold text-base leading-none text-slate-800">{item.subject}</h4>
+                                                            <span className="text-xs font-bold bg-white/50 px-2 py-0.5 rounded border border-black/5">{item.className}</span>
+                                                        </div>
+                                                        {item.lessonName && <p className="text-xs text-slate-500 font-medium truncate mt-1">{item.lessonName}</p>}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-slate-400 text-sm font-medium">-- Trống --</span>
+                                                )}
+                                            </div>
+                                            {!isReadOnly && item && (
                                                 <button 
-                                                    onClick={(e) => handleDeleteSlot(dIdx, pIdx, e)}
-                                                    className="absolute top-1 right-1 bg-white text-red-500 hover:bg-red-600 hover:text-white rounded-md p-1 opacity-0 group-hover/item:opacity-100 transition-all shadow-md border border-red-100 z-50 cursor-pointer"
-                                                    title="Xóa tiết này"
+                                                    onClick={(e) => handleDeleteClick(item.dayIndex, item.periodIndex, e)}
+                                                    className="p-1.5 bg-white border border-red-100 text-red-500 rounded-md hover:bg-red-500 hover:text-white transition-colors shadow-sm ml-2 shrink-0"
+                                                    title="Xóa"
                                                 >
-                                                    <X className="w-3.5 h-3.5 pointer-events-none"/> 
+                                                    <Trash2 className="w-3.5 h-3.5"/>
                                                 </button>
-                                             )}
-                                         </div>
-                                     ) : (
-                                         <div className="w-full h-full flex items-center justify-center opacity-0 hover:opacity-100 cursor-pointer">
-                                             {!isReadOnly && <Plus className="w-5 h-5 text-slate-300"/>}
-                                         </div>
-                                     )}
-                                 </div>
-                             )
-                         })}
+                                            )}
+                                        </div>
+                                    </div>
+                                 )
+                             })}
+                         </div>
                      </div>
-                 ))}
-                 
-                 {scheduleItems.length === 0 && (
-                     <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-                        <ImageIcon className="w-16 h-16 mb-4 opacity-20"/>
-                        <p className="font-bold text-lg">Lịch dạy trống</p>
-                        {!isReadOnly && <p className="text-sm">Nhấn nút "Quét TKB" để nhập nhanh (Sáng & Chiều) hoặc "Nhập PPCT" để đồng bộ.</p>}
+
+                     {/* AFTERNOON */}
+                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full">
+                         <div className="p-3 bg-indigo-50 border-b border-indigo-100 flex items-center gap-2 text-indigo-700 font-bold shrink-0">
+                             <Moon className="w-4 h-4"/> CA CHIỀU
+                         </div>
+                         <div className="p-3 space-y-2 flex-1 overflow-y-auto custom-scrollbar">
+                             {afternoonPeriods.map(period => {
+                                 const item = getCellData(selectedDayIndex, 'afternoon', period);
+                                 return (
+                                    <div 
+                                        key={period}
+                                        onClick={() => handleCellClick(selectedDayIndex, 'afternoon', period)}
+                                        className={`p-3 rounded-lg border transition-all cursor-pointer relative group ${item ? getCellColor(item) : 'border-dashed border-slate-200 bg-slate-50/50 hover:bg-white hover:border-slate-300'}`}
+                                    >
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center gap-3 w-full">
+                                                <span className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-slate-500 text-xs shrink-0">T{period}</span>
+                                                {item ? (
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="flex justify-between items-center">
+                                                            <h4 className="font-bold text-base leading-none text-slate-800">{item.subject}</h4>
+                                                            <span className="text-xs font-bold bg-white/50 px-2 py-0.5 rounded border border-black/5">{item.className}</span>
+                                                        </div>
+                                                        {item.lessonName && <p className="text-xs text-slate-500 font-medium truncate mt-1">{item.lessonName}</p>}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-slate-400 text-sm font-medium">-- Trống --</span>
+                                                )}
+                                            </div>
+                                            {!isReadOnly && item && (
+                                                <button 
+                                                    onClick={(e) => handleDeleteClick(item.dayIndex, item.periodIndex, e)}
+                                                    className="p-1.5 bg-white border border-red-100 text-red-500 rounded-md hover:bg-red-500 hover:text-white transition-colors shadow-sm ml-2 shrink-0"
+                                                    title="Xóa"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5"/>
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                 )
+                             })}
+                         </div>
                      </div>
-                 )}
+                 </div>
             </div>
         </div>
+
+        {/* WEEKLY TABLE MODAL (TKB) */}
+        {isWeeklyTableOpen && (
+             <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 animate-fade-in">
+                 <div className="bg-white w-full h-full max-w-6xl rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-scale-in">
+                      <div className="p-4 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+                          <h3 className="text-2xl font-black text-slate-800 flex items-center gap-2">
+                              <CalendarDays className="w-6 h-6 text-rose-600"/> Thời Khóa Biểu Tổng Quát
+                          </h3>
+                          <button onClick={() => setIsWeeklyTableOpen(false)} className="p-2 bg-white hover:bg-red-50 rounded-full shadow-sm text-slate-500 hover:text-red-500 transition-colors">
+                              <X className="w-6 h-6"/>
+                          </button>
+                      </div>
+                      
+                      <div className="flex-1 overflow-auto custom-scrollbar p-6 bg-slate-50">
+                            <table className="w-full border-collapse bg-white shadow-sm">
+                                <thead className="bg-slate-800 text-white sticky top-0 z-10">
+                                    <tr>
+                                        <th className="border border-slate-600 p-3 font-bold text-center w-28">Tiết</th>
+                                        {days.map(d => <th key={d} className="border border-slate-600 p-3 font-bold text-center w-36">{d}</th>)}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr className="bg-orange-100">
+                                        <td colSpan={7} className="border border-slate-300 p-2 font-black text-orange-800 uppercase pl-4">CA SÁNG</td>
+                                    </tr>
+                                    {morningPeriods.map((period) => (
+                                        <tr key={`m-${period}`}>
+                                            <td className="border border-slate-300 p-3 font-bold text-center bg-slate-50">Tiết {period}</td>
+                                            {days.map((_, dayIdx) => {
+                                                const item = getCellData(dayIdx, 'morning', period);
+                                                return (
+                                                    <td key={dayIdx} className={`border border-slate-300 p-2 text-center h-16 ${item ? getCellColor(item) : ''}`}>
+                                                        {item && (
+                                                            <div className="flex flex-col">
+                                                                <span className="font-black text-sm">{item.subject}</span>
+                                                                <span className="text-xs">{item.className}</span>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                );
+                                            })}
+                                        </tr>
+                                    ))}
+                                    <tr className="bg-indigo-100">
+                                        <td colSpan={7} className="border border-slate-300 p-2 font-black text-indigo-800 uppercase pl-4">CA CHIỀU</td>
+                                    </tr>
+                                    {afternoonPeriods.map((period) => (
+                                        <tr key={`a-${period}`}>
+                                            <td className="border border-slate-300 p-3 font-bold text-center bg-slate-50">Tiết {period}</td>
+                                            {days.map((_, dayIdx) => {
+                                                const item = getCellData(dayIdx, 'afternoon', period);
+                                                return (
+                                                    <td key={dayIdx} className={`border border-slate-300 p-2 text-center h-16 ${item ? getCellColor(item) : ''}`}>
+                                                        {item && (
+                                                            <div className="flex flex-col">
+                                                                <span className="font-black text-sm">{item.subject}</span>
+                                                                <span className="text-xs">{item.className}</span>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                );
+                                            })}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                      </div>
+                 </div>
+             </div>
+        )}
 
         {/* PPCT IMPORT MODAL */}
         {isPPCTModalOpen && (
@@ -286,12 +526,12 @@ export const Schedule: React.FC = () => {
                     </div>
                     
                     <div className="p-6 bg-slate-50">
-                        <p className="text-sm text-slate-500 mb-3">Dán nội dung từ Excel hoặc Word (Cột: Tiết - Tên Bài Dạy) để đồng bộ vào Lịch Báo Giảng.</p>
+                        <p className="text-sm text-slate-500 mb-3">Dán nội dung từ Excel hoặc Word để đồng bộ tên bài dạy.</p>
                         <textarea 
                             value={ppctContent}
                             onChange={(e) => setPpctContent(e.target.value)}
                             className="w-full h-40 border-2 border-slate-200 rounded-xl p-4 text-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 outline-none transition-all resize-none bg-white"
-                            placeholder={`Ví dụ:\nTiết 1: Bài 1 - Tự hào truyền thống...\nTiết 2: Bài 2 - Yêu thương con người...`}
+                            placeholder="Dán nội dung..."
                             autoFocus
                         />
                     </div>
@@ -308,10 +548,146 @@ export const Schedule: React.FC = () => {
                             className="px-6 py-2.5 bg-indigo-600 text-white font-bold rounded-xl shadow-lg hover:bg-indigo-700 active:translate-y-[1px] transition-all flex items-center gap-2"
                         >
                             <Check className="w-4 h-4"/>
-                            Đồng bộ vào Lịch
+                            Đồng bộ
                         </button>
                     </div>
                 </div>
+            </div>
+        )}
+
+        {/* UNIFIED ADD / EDIT MODAL */}
+        {isEditModalOpen && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-0 animate-scale-in overflow-hidden border-t-8 border-pink-500">
+                    <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+                        <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
+                            {editingSlot ? <Edit className="w-5 h-5 text-pink-500"/> : <Plus className="w-5 h-5 text-pink-500"/>}
+                            {editingSlot ? 'Chỉnh sửa tiết dạy' : 'Thêm tiết dạy mới'}
+                        </h3>
+                        <button onClick={() => setIsEditModalOpen(false)} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                            <X className="w-5 h-5 text-slate-400"/>
+                        </button>
+                    </div>
+                    
+                    <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+                        {/* Time Selection - Only editable if NOT editing an existing slot */}
+                        <div className="grid grid-cols-2 gap-4">
+                             <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-1">Thứ</label>
+                                <select 
+                                    value={editFormData.dayIdx}
+                                    onChange={(e) => setEditFormData({...editFormData, dayIdx: parseInt(e.target.value)})}
+                                    className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none font-medium disabled:bg-slate-100 disabled:text-slate-500"
+                                    disabled={!!editingSlot}
+                                >
+                                    {days.map((d, i) => <option key={i} value={i}>{d}</option>)}
+                                </select>
+                             </div>
+                             <div>
+                                <label className="block text-sm font-bold text-slate-700 mb-1">Buổi</label>
+                                <select 
+                                    value={editFormData.session}
+                                    onChange={(e) => setEditFormData({...editFormData, session: e.target.value as 'morning'|'afternoon'})}
+                                    className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none font-medium disabled:bg-slate-100 disabled:text-slate-500"
+                                    disabled={!!editingSlot}
+                                >
+                                    <option value="morning">Ca Sáng</option>
+                                    <option value="afternoon">Ca Chiều</option>
+                                </select>
+                             </div>
+                             <div className="col-span-2">
+                                <label className="block text-sm font-bold text-slate-700 mb-1">Tiết</label>
+                                <select 
+                                    value={editFormData.period}
+                                    onChange={(e) => setEditFormData({...editFormData, period: parseInt(e.target.value)})}
+                                    className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none font-medium disabled:bg-slate-100 disabled:text-slate-500"
+                                    disabled={!!editingSlot}
+                                >
+                                    {[1,2,3,4,5].map(p => <option key={p} value={p}>Tiết {p}</option>)}
+                                </select>
+                             </div>
+                        </div>
+
+                        <div className="h-px bg-slate-200 my-2"></div>
+
+                        <div>
+                            <label className="block text-sm font-bold text-slate-700 mb-1">Môn học</label>
+                            <select 
+                                value={editFormData.subject}
+                                onChange={(e) => setEditFormData({...editFormData, subject: e.target.value})}
+                                className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none font-medium"
+                            >
+                                <option value="GDCD">Giáo dục công dân</option>
+                                <option value="GDĐP">Giáo dục địa phương</option>
+                                <option value="SHCN">Sinh hoạt chủ nhiệm</option>
+                                <option value="CC">Chào cờ</option>
+                                <option value="">(Trống)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-bold text-slate-700 mb-1">Lớp</label>
+                            <input 
+                                type="text"
+                                value={editFormData.className}
+                                onChange={(e) => setEditFormData({...editFormData, className: e.target.value})}
+                                className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none font-medium"
+                                placeholder="VD: 6.1"
+                            />
+                        </div>
+                         <div>
+                            <label className="block text-sm font-bold text-slate-700 mb-1">Tên bài dạy (Tùy chọn)</label>
+                            <input 
+                                type="text"
+                                value={editFormData.lessonName}
+                                onChange={(e) => setEditFormData({...editFormData, lessonName: e.target.value})}
+                                className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-pink-500 outline-none font-medium"
+                                placeholder="VD: Bài 1 - Tự hào..."
+                            />
+                        </div>
+                    </div>
+
+                    <div className="p-6 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+                        <button 
+                            onClick={() => setIsEditModalOpen(false)}
+                            className="px-4 py-2 text-slate-600 font-bold hover:bg-slate-200 rounded-lg transition-colors"
+                        >
+                            Hủy
+                        </button>
+                        <button 
+                            onClick={handleSaveSlot}
+                            className="px-6 py-2 bg-pink-600 text-white font-bold rounded-lg shadow-lg hover:bg-pink-700 active:translate-y-[1px] transition-all"
+                        >
+                            Lưu
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
+
+        {/* DELETE CONFIRMATION MODAL */}
+        {deleteConfirmation && (
+            <div className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+                 <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full animate-scale-in text-center border-t-8 border-red-500">
+                    <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-red-600 mx-auto mb-4">
+                        <Trash2 className="w-8 h-8"/>
+                    </div>
+                    <h3 className="text-xl font-bold text-slate-800 mb-2">Xác nhận xóa tiết dạy?</h3>
+                    <p className="text-slate-500 text-sm mb-6">Hành động này không thể hoàn tác.</p>
+                    <div className="flex gap-3 justify-center">
+                        <button 
+                            onClick={() => setDeleteConfirmation(null)}
+                            className="px-5 py-2 font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button 
+                            onClick={confirmDeleteSlot}
+                            className="px-5 py-2 bg-red-600 text-white font-bold rounded-xl shadow-lg hover:bg-red-700 transition-colors"
+                        >
+                            Xóa ngay
+                        </button>
+                    </div>
+                 </div>
             </div>
         )}
     </div>

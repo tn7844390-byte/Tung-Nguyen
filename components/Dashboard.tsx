@@ -1,9 +1,10 @@
 
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Gamepad2, Users, Library, ArrowRight, Clock, CalendarDays, Briefcase, Video, ClipboardList, ShieldCheck } from 'lucide-react';
-import { AppRoute, UserRole } from '../types';
+import { BookOpen, Gamepad2, Users, Library, ArrowRight, Clock, CalendarDays, Briefcase, Video, ClipboardList, ShieldCheck, MapPin, Sun, Moon, Bell, GraduationCap, Link as LinkIcon, Plus } from 'lucide-react';
+import { AppRoute, UserRole, ScheduleItem } from '../types';
 import { storageService } from '../services/storageService';
 import { authService } from '../services/authService';
+import { dbService } from '../services/dbService';
 
 interface DashboardProps {
   onNavigate: (route: AppRoute) => void;
@@ -16,6 +17,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     games: 0
   });
   const [userRole, setUserRole] = useState<UserRole>(UserRole.TEACHER);
+  const [todaySchedule, setTodaySchedule] = useState<ScheduleItem[]>([]);
+  const [currentDayLabel, setCurrentDayLabel] = useState('');
+  
+  // Parent Specific State
+  const [linkChildId, setLinkChildId] = useState('');
 
   useEffect(() => {
     setStats({
@@ -28,7 +34,34 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     if (user && user.role) {
         setUserRole(user.role);
     }
+
+    // Load Today's Schedule
+    const allSchedule = storageService.getSchedule();
+    const todayDate = new Date();
+    const dayOfWeek = todayDate.getDay(); 
+    const appDayIdx = dayOfWeek === 0 ? 6 : dayOfWeek - 1; 
+
+    const todayItems = allSchedule.filter(item => item.dayIndex === appDayIdx);
+    todayItems.sort((a, b) => a.periodIndex - b.periodIndex);
+    
+    setTodaySchedule(todayItems);
+    setCurrentDayLabel(todayDate.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' }));
+
   }, []);
+
+  const handleLinkChild = async () => {
+      if (!linkChildId) return;
+      const user = authService.getCurrentUser();
+      if (!user) return;
+
+      try {
+          await dbService.linkChild(user.id, linkChildId);
+          alert("Đã gửi yêu cầu liên kết thành công!");
+          setLinkChildId('');
+      } catch (error) {
+          alert("Lỗi liên kết: " + error);
+      }
+  };
 
   // 3D Style Gradients
   const allFeatures = [
@@ -40,7 +73,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       bgClass: 'bg-gradient-to-br from-rose-500 to-red-600',
       borderClass: 'border-rose-700',
       shadowColor: 'shadow-rose-900/20',
-      roles: [UserRole.TEACHER, UserRole.PARENT]
+      roles: [UserRole.TEACHER]
     },
     {
       id: AppRoute.LESSON_PLANNER,
@@ -74,8 +107,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     },
     {
       id: AppRoute.GAME_CREATOR,
-      title: 'Game Giáo Dục',
-      description: userRole === UserRole.STUDENT ? 'Chơi game ôn tập.' : 'Tạo game & Ngân hàng câu hỏi.',
+      title: userRole === UserRole.STUDENT ? 'Trò chơi ôn tập' : 'Game Giáo Dục',
+      description: userRole === UserRole.STUDENT ? 'Chơi game để luyện tập.' : 'Tạo game & Ngân hàng câu hỏi.',
       icon: <Gamepad2 className="w-7 h-7 text-white" />,
       bgClass: 'bg-gradient-to-br from-violet-600 to-purple-700',
       borderClass: 'border-purple-800',
@@ -84,8 +117,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     },
     {
       id: AppRoute.GRADE_MANAGER,
-      title: 'Sổ Điểm Điện Tử',
-      description: userRole === UserRole.TEACHER ? 'Nhập điểm, thống kê.' : 'Xem điểm số chi tiết.',
+      title: userRole === UserRole.TEACHER ? 'Sổ Điểm Điện Tử' : 'Xem Điểm Số',
+      description: userRole === UserRole.TEACHER ? 'Nhập điểm, thống kê.' : 'Theo dõi kết quả học tập.',
       icon: <Users className="w-7 h-7 text-white" />,
       bgClass: 'bg-gradient-to-br from-emerald-500 to-green-700',
       borderClass: 'border-emerald-800',
@@ -118,12 +151,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-8 animate-fade-in pb-10">
+      
+      {/* HEADER SECTION */}
       <div className="flex flex-col md:flex-row justify-between items-end gap-4">
         <div>
           <h1 className="text-4xl font-black text-slate-800 drop-shadow-sm">
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-yellow-600">Xin chào,</span> {authService.getCurrentUser()?.name || 'Thầy Cô'}!
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-yellow-600">Xin chào,</span> {authService.getCurrentUser()?.name || 'Bạn'}!
           </h1>
-          <p className="text-slate-500 font-semibold mt-2 text-lg">Chúc bạn một ngày làm việc hiệu quả.</p>
+          <p className="text-slate-500 font-semibold mt-2 text-lg">
+              {userRole === UserRole.TEACHER && "Chúc thầy/cô một ngày giảng dạy hiệu quả."}
+              {userRole === UserRole.STUDENT && "Chúc em có một buổi học thật vui."}
+              {userRole === UserRole.PARENT && "Theo dõi hành trình học tập của con."}
+          </p>
         </div>
         <div className="flex items-center gap-3">
              {userRole === UserRole.TEACHER && (
@@ -144,6 +183,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
       </div>
 
+      {/* DASHBOARD CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
         {features.map((feature) => (
           <button
@@ -176,65 +216,171 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         ))}
       </div>
 
-      {/* Stats & Quick Actions (Only for Teachers) */}
+      {/* ROLE SPECIFIC SECTIONS */}
+      
+      {/* 1. TEACHER VIEW */}
       {userRole === UserRole.TEACHER && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Activity Feed */}
-            <div className="lg:col-span-2 bg-white p-6 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
-                <h3 className="font-extrabold text-slate-800 mb-4 text-xl flex items-center gap-2">
-                    <span className="w-2 h-8 bg-indigo-500 rounded-full"></span>
-                    Hoạt động gần đây
-                </h3>
-                {stats.lessons > 0 ? (
-                <div className="space-y-3">
-                    {storageService.getLessons().slice(0, 3).map((lesson, i) => (
-                        <div key={i} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/50 transition-all cursor-pointer group">
-                        <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-full bg-white border-2 border-indigo-100 flex items-center justify-center text-indigo-600 shadow-sm group-hover:scale-110 transition-transform">
-                                <BookOpen className="w-5 h-5"/>
+            <div className="lg:col-span-2 bg-white p-6 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 flex flex-col">
+                <div className="flex justify-between items-center mb-6">
+                    <h3 className="font-extrabold text-slate-800 text-xl flex items-center gap-2">
+                        <span className="w-2 h-8 bg-rose-500 rounded-full"></span>
+                        Lịch dạy hôm nay
+                    </h3>
+                    <span className="text-sm font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">{currentDayLabel}</span>
+                </div>
+                
+                {todaySchedule.length > 0 ? (
+                <div className="space-y-3 overflow-y-auto custom-scrollbar max-h-[300px] pr-2">
+                    {todaySchedule.map((item, i) => {
+                        const isMorning = item.periodIndex < 5;
+                        const periodNum = isMorning ? item.periodIndex + 1 : item.periodIndex - 4;
+                        return (
+                            <div key={i} className="flex items-center p-4 bg-white rounded-2xl border-2 border-slate-100 hover:border-rose-200 hover:shadow-md transition-all group">
+                                <div className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center text-white shadow-md mr-4 ${isMorning ? 'bg-gradient-to-br from-orange-400 to-orange-600' : 'bg-gradient-to-br from-indigo-500 to-indigo-700'}`}>
+                                    {isMorning ? <Sun className="w-5 h-5"/> : <Moon className="w-5 h-5"/>}
+                                    <span className="text-xs font-bold mt-0.5">Tiết {periodNum}</span>
+                                </div>
+                                <div className="flex-1">
+                                    <div className="flex justify-between items-start">
+                                        <h4 className="text-lg font-bold text-slate-800">{item.subject}</h4>
+                                        <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold border border-slate-200">
+                                            {item.className}
+                                        </span>
+                                    </div>
+                                    <p className="text-slate-500 text-sm flex items-center gap-1 mt-1">
+                                        <MapPin className="w-3 h-3"/> {item.lessonName || 'Chưa cập nhật tên bài'}
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-base font-bold text-slate-800 group-hover:text-indigo-700 transition-colors">{lesson.topic}</p>
-                                <p className="text-xs font-semibold text-slate-500">{lesson.grade} • {new Date(lesson.createdAt).toLocaleDateString()}</p>
-                            </div>
-                        </div>
-                        <button onClick={() => onNavigate(AppRoute.LESSON_PLANNER)} className="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-all shadow-sm">
-                            Chi tiết
-                        </button>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
                 ) : (
-                <div className="text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                    <p className="text-slate-400 font-medium">Chưa có hoạt động nào được ghi nhận.</p>
+                <div className="flex-1 flex flex-col items-center justify-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-center">
+                    <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
+                        <CalendarDays className="w-8 h-8 text-slate-300"/>
+                    </div>
+                    <p className="text-slate-600 font-bold text-lg">Hôm nay không có lịch dạy</p>
+                    <p className="text-slate-400 text-sm">Hãy tận hưởng thời gian nghỉ ngơi.</p>
                 </div>
                 )}
             </div>
 
-            {/* Pro Tip Card */}
-            <div className="bg-gradient-to-b from-slate-800 to-slate-900 p-8 rounded-3xl shadow-2xl text-white relative overflow-hidden flex flex-col justify-between border-b-[6px] border-slate-950">
-                <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500 rounded-full blur-[60px] opacity-20"></div>
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-cyan-500 rounded-full blur-[50px] opacity-20"></div>
-                
-                <div className="relative z-10">
-                    <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center mb-4 backdrop-blur-sm border border-white/10">
-                        <Library className="w-6 h-6 text-cyan-300"/>
-                    </div>
-                    <h3 className="font-bold text-2xl mb-2">Mẹo sư phạm</h3>
-                    <p className="text-slate-300 text-sm leading-relaxed font-medium">
-                    "Việc kết hợp trò chơi hóa (Gamification) vào bài giảng có thể tăng mức độ tương tác của học sinh lên đến 40%."
-                    </p>
-                </div>
-                
-                <button 
-                onClick={() => onNavigate(AppRoute.RESOURCE_HUB)}
-                className="mt-6 w-full py-3 bg-white text-slate-900 rounded-xl font-bold hover:bg-cyan-50 transition-colors shadow-lg active:scale-95 transform"
-                >
-                Khám phá kho tài nguyên
-                </button>
+            <div className="flex flex-col gap-6">
+                 <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex-1">
+                     <h4 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                         <ShieldCheck className="w-4 h-4 text-green-500"/> Trạng thái hệ thống
+                     </h4>
+                     <div className="space-y-4">
+                         <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+                             <span className="text-slate-500 text-sm font-medium">Giáo án đã soạn</span>
+                             <span className="font-bold text-slate-800 bg-white px-3 py-1 rounded-lg shadow-sm">{stats.lessons}</span>
+                         </div>
+                         <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+                             <span className="text-slate-500 text-sm font-medium">Game đã tạo</span>
+                             <span className="font-bold text-slate-800 bg-white px-3 py-1 rounded-lg shadow-sm">{stats.games}</span>
+                         </div>
+                         <div className="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+                             <span className="text-slate-500 text-sm font-medium">Học sinh</span>
+                             <span className="font-bold text-slate-800 bg-white px-3 py-1 rounded-lg shadow-sm">{stats.students}</span>
+                         </div>
+                     </div>
+                 </div>
             </div>
         </div>
       )}
+
+      {/* 2. STUDENT VIEW */}
+      {userRole === UserRole.STUDENT && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-gradient-to-br from-indigo-600 to-purple-700 p-8 rounded-3xl text-white shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-48 h-48 bg-white opacity-10 rounded-full blur-3xl translate-x-10 -translate-y-10"></div>
+                  <h3 className="text-2xl font-bold mb-4 flex items-center gap-2"><GraduationCap/> Thông tin lớp học</h3>
+                  <div className="space-y-4">
+                      <div className="bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/10">
+                          <p className="text-indigo-200 text-xs font-bold uppercase mb-1">Lớp hiện tại</p>
+                          <p className="text-2xl font-black">6.1</p>
+                      </div>
+                      <div className="flex gap-3">
+                          <div className="flex-1 bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/10">
+                              <p className="text-indigo-200 text-xs font-bold uppercase mb-1">Điểm TB</p>
+                              <p className="text-xl font-bold">8.5</p>
+                          </div>
+                          <div className="flex-1 bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/10">
+                              <p className="text-indigo-200 text-xs font-bold uppercase mb-1">Xếp loại</p>
+                              <p className="text-xl font-bold">Giỏi</p>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+                  <h3 className="font-bold text-slate-800 text-lg mb-4 flex items-center gap-2">
+                      <Bell className="w-5 h-5 text-rose-500"/> Thông báo mới
+                  </h3>
+                  <div className="space-y-3">
+                      <div className="p-4 bg-orange-50 border border-orange-100 rounded-xl">
+                          <p className="text-sm font-bold text-orange-800 mb-1">Kiểm tra 15 phút GDCD</p>
+                          <p className="text-xs text-orange-600">Thứ 3, Tiết 2 - Nhớ ôn bài nhé!</p>
+                      </div>
+                      <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl">
+                          <p className="text-sm font-bold text-blue-800 mb-1">Bài tập về nhà mới</p>
+                          <p className="text-xs text-blue-600">Hoàn thành bài tập trong SGK trang 45.</p>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* 3. PARENT VIEW */}
+      {userRole === UserRole.PARENT && (
+          <div className="grid grid-cols-1 gap-6">
+              <div className="bg-white p-8 rounded-3xl shadow-md border border-slate-200">
+                  <div className="flex justify-between items-center mb-6">
+                      <h3 className="font-bold text-slate-800 text-xl flex items-center gap-2">
+                          <Users className="w-6 h-6 text-emerald-600"/> Danh sách con
+                      </h3>
+                      <div className="flex gap-2">
+                          <input 
+                            value={linkChildId}
+                            onChange={(e) => setLinkChildId(e.target.value)}
+                            placeholder="Nhập mã học sinh..."
+                            className="px-4 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                          <button 
+                            onClick={handleLinkChild}
+                            className="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 transition-colors flex items-center gap-2"
+                          >
+                              <Plus className="w-4 h-4"/> Thêm
+                          </button>
+                      </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {/* Mock Child Card - Real data would come from dbService.loadUserContext */}
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col items-center text-center hover:shadow-lg transition-shadow cursor-pointer">
+                          <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-4 text-3xl">👶</div>
+                          <h4 className="text-lg font-bold text-slate-800">Nguyễn Văn An</h4>
+                          <p className="text-slate-500 text-sm mb-4">Lớp 6.1 - Trường THCS A</p>
+                          <div className="w-full bg-white p-3 rounded-xl border border-slate-100 mb-4">
+                              <div className="flex justify-between text-sm mb-1">
+                                  <span className="text-slate-500">Điểm TB</span>
+                                  <span className="font-bold text-slate-800">8.2</span>
+                              </div>
+                              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                                  <div className="bg-emerald-500 h-full w-[82%]"></div>
+                              </div>
+                          </div>
+                          <button className="text-sm font-bold text-emerald-600 hover:bg-emerald-50 px-4 py-2 rounded-lg transition-colors w-full">
+                              Xem chi tiết
+                          </button>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      )}
+
     </div>
   );
 };

@@ -1,3 +1,4 @@
+
 import { GoogleGenAI, Type } from "@google/genai";
 import { LessonPlanConfig, GameConfig, QuizQuestion, SlidePage } from "../types";
 
@@ -43,11 +44,25 @@ export const generate5512Lesson = async (config: LessonPlanConfig): Promise<stri
   }
 };
 
-// 2. Tạo Slide Bài Giảng (JSON for Canva-like UI)
+// 2. Tạo Slide Bài Giảng (Strictly CV 5512 structure)
 export const generateSlides = async (config: LessonPlanConfig): Promise<SlidePage[]> => {
   const prompt = `
-    Tạo nội dung cho 5 slide bài giảng điện tử (PowerPoint) về chủ đề: "${config.topic}" cho học sinh lớp ${config.grade}.
-    Trả về định dạng JSON (Array). Mỗi slide gồm: "title" (ngắn gọn), "content" (gạch đầu dòng), "imageKeyword" (từ khóa tiếng Anh để tìm ảnh).
+    Tạo nội dung bài giảng điện tử (PowerPoint) tuân thủ chặt chẽ cấu trúc Công văn 5512 (Phụ lục 4) cho bài: "${config.topic}" - Lớp ${config.grade}.
+    
+    Yêu cầu cấu trúc output JSON (Mảng các object):
+    Phải chia thành 4 hoạt động chính:
+    1. Hoạt động 1: Mở đầu (Khởi động)
+    2. Hoạt động 2: Hình thành kiến thức mới (Chia nhỏ thành 2-3 slide)
+    3. Hoạt động 3: Luyện tập (BẮT BUỘC có 1-2 slide dạng câu hỏi trắc nghiệm tương tác)
+    4. Hoạt động 4: Vận dụng
+
+    Mỗi slide gồm:
+    - activity: Tên hoạt động (VD: "Hoạt động 1: Mở đầu")
+    - type: 'content' hoặc 'interaction' (dùng cho câu hỏi trắc nghiệm)
+    - title: Tiêu đề slide ngắn gọn
+    - content: Mảng các ý chính (Array of strings)
+    - imageKeyword: Từ khóa mô tả hình ảnh minh họa bằng Tiếng Việt (Ngắn gọn, rõ ràng)
+    - interactionData: (Chỉ dùng khi type='interaction') Object gồm { question: string, options: string[], correctAnswer: string }
   `;
   
   try {
@@ -61,9 +76,19 @@ export const generateSlides = async (config: LessonPlanConfig): Promise<SlidePag
           items: {
             type: Type.OBJECT,
             properties: {
+              activity: { type: Type.STRING },
+              type: { type: Type.STRING, enum: ['content', 'interaction'] },
               title: { type: Type.STRING },
-              content: { type: Type.STRING },
-              imageKeyword: { type: Type.STRING }
+              content: { type: Type.ARRAY, items: { type: Type.STRING } },
+              imageKeyword: { type: Type.STRING },
+              interactionData: {
+                  type: Type.OBJECT,
+                  properties: {
+                      question: { type: Type.STRING },
+                      options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      correctAnswer: { type: Type.STRING }
+                  }
+              }
             }
           }
         }
@@ -150,7 +175,8 @@ export const generateEducationalResources = async (query: string): Promise<strin
 
 // 6. Generate AI Image for Slide
 export const generateImage = async (promptText: string): Promise<string> => {
-    const prompt = `Illustration for education slide: ${promptText}. High quality, colorful, vector art style.`;
+    // Prompt changed to Vietnamese to ensure culturally appropriate output if handled by multilingual models
+    const prompt = `Tranh minh họa cho slide giáo dục về chủ đề: ${promptText}. Phong cách vector, màu sắc tươi sáng, phù hợp học sinh, chất lượng cao.`;
     
     try {
         const response = await ai.models.generateContent({

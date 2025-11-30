@@ -48,10 +48,17 @@ export interface SavedLessonPlan extends LessonPlanConfig {
 }
 
 export interface SlidePage {
+  activity: string; // "Hoạt động 1: Khởi động", "Hoạt động 2: ...", etc.
+  type: 'content' | 'interaction';
   title: string;
-  content: string;
+  content: string[]; // Array of bullet points
   imageKeyword: string;
   imageUrl?: string; // AI Generated Image URL
+  interactionData?: {
+      question: string;
+      options: string[];
+      correctAnswer: string;
+  };
 }
 
 export interface GameConfig {
@@ -129,4 +136,13 @@ export interface UserProfile {
   name: string;
   avatar: string;
   role?: UserRole;
+}
+
+export interface FirebaseConfig {
+    apiKey: string;
+    authDomain: string;
+    projectId: string;
+    storageBucket: string;
+    messagingSenderId: string;
+    appId: string;
 }

@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { generateEducationalResources } from '../services/geminiService';
 import { Loader2, Search, Library, ExternalLink, Sparkles, Link as LinkIcon, BookOpen } from 'lucide-react';

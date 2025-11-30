@@ -1,0 +1,127 @@
+{
+  "collections": {
+    "users": {
+      "description": "Stores core user identity and role information. Document ID is the Google Auth UID.",
+      "documentId": "{uid}",
+      "fields": {
+        "name": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "description": "Email address" },
+        "avatar": { "type": "string", "description": "URL to avatar image" },
+        "role": { "type": "string", "enum": ["TEACHER", "STUDENT", "PARENT"], "description": "User role for permission handling" },
+        "createdAt": { "type": "timestamp", "description": "Account creation time" },
+        "lastLogin": { "type": "timestamp", "description": "Last successful login time" }
+      }
+    },
+    "app_data": {
+      "description": "Global application configuration and announcements. Single document 'config' or similar.",
+      "documentId": "global_config",
+      "fields": {
+        "version": { "type": "string", "description": "Current app version" },
+        "settings": {
+          "type": "map",
+          "fields": {
+            "maintenanceMode": { "type": "boolean" },
+            "featureFlags": { "type": "map" }
+          }
+        },
+        "announcements": {
+          "type": "array",
+          "items": {
+            "type": "map",
+            "fields": {
+              "title": { "type": "string" },
+              "message": { "type": "string" },
+              "date": { "type": "timestamp" }
+            }
+          }
+        }
+      }
+    },
+    "user_data": {
+      "description": "Stores user-specific application data like saved items and preferences. Document ID is the Google Auth UID.",
+      "documentId": "{uid}",
+      "fields": {
+        "personalInfo": {
+          "type": "map",
+          "fields": {
+            "phone": { "type": "string" },
+            "school": { "type": "string" },
+            "address": { "type": "string" }
+          }
+        },
+        "preferences": {
+          "type": "map",
+          "fields": {
+            "theme": { "type": "string", "enum": ["light", "dark"] },
+            "notifications": { "type": "boolean" }
+          }
+        },
+        "savedItems": {
+          "type": "array",
+          "items": {
+            "type": "map",
+            "fields": {
+              "itemId": { "type": "string" },
+              "type": { "type": "string" },
+              "data": { "type": "string" } 
+            }
+          }
+        },
+        "uploadedFiles": {
+          "type": "array",
+          "items": {
+            "type": "map",
+            "fields": {
+              "fileId": { "type": "string" },
+              "url": { "type": "string" },
+              "fileName": { "type": "string" },
+              "size": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "logs": {
+      "description": "Audit trail for user activities.",
+      "documentId": "auto-generated",
+      "fields": {
+        "uid": { "type": "string", "description": "User performing the action" },
+        "action": { "type": "string", "description": "Type of action (LOGIN, CREATE_LESSON, etc.)" },
+        "timestamp": { "type": "timestamp", "description": "Time of occurrence" },
+        "metadata": { "type": "map", "description": "Additional context data" }
+      }
+    },
+    "classes": {
+      "description": "Manages class entities, linking teachers and students.",
+      "documentId": "auto-generated",
+      "fields": {
+        "className": { "type": "string", "description": "e.g., 6.1, 9.2" },
+        "teacherId": { "type": "string", "description": "UID of the primary teacher" },
+        "createdAt": { "type": "timestamp" },
+        "students": {
+          "type": "array",
+          "description": "List of student UIDs or basic info objects",
+          "items": {
+            "type": "map",
+            "fields": {
+              "studentId": { "type": "string" },
+              "name": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "parents": {
+      "description": "Links parent accounts to student accounts.",
+      "documentId": "auto-generated",
+      "fields": {
+        "parentId": { "type": "string", "description": "UID of the parent" },
+        "childrenIds": {
+          "type": "array",
+          "description": "List of student UIDs this parent manages",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

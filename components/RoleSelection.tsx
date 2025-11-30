@@ -1,13 +1,15 @@
+
 import React, { useState } from 'react';
-import { UserRole } from '../types';
-import { authService } from '../services/authService';
+import { UserProfile, UserRole } from '../types';
+import { dbService } from '../services/dbService';
 import { GraduationCap, School, Users, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
 
 interface RoleSelectionProps {
   onRoleSelected: (role: UserRole) => void;
+  tempUser: UserProfile; // Passed from Auth flow
 }
 
-export const RoleSelection: React.FC<RoleSelectionProps> = ({ onRoleSelected }) => {
+export const RoleSelection: React.FC<RoleSelectionProps> = ({ onRoleSelected, tempUser }) => {
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -15,10 +17,12 @@ export const RoleSelection: React.FC<RoleSelectionProps> = ({ onRoleSelected }) 
     if (!selectedRole) return;
     setLoading(true);
     try {
-      await authService.updateUserRole(selectedRole);
+      // Create User in Firestore
+      await dbService.createUser(tempUser, selectedRole);
       onRoleSelected(selectedRole);
     } catch (error) {
-      console.error(error);
+      console.error("Error creating user role", error);
+      alert("Có lỗi xảy ra khi khởi tạo tài khoản. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
@@ -55,8 +59,8 @@ export const RoleSelection: React.FC<RoleSelectionProps> = ({ onRoleSelected }) 
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4">
       <div className="max-w-4xl w-full">
         <div className="text-center mb-10">
-           <h1 className="text-3xl font-bold text-slate-800 mb-3">Chào mừng bạn đến với TeacherMate!</h1>
-           <p className="text-slate-600 text-lg">Vui lòng chọn vai trò của bạn để chúng tôi tối ưu hóa trải nghiệm.</p>
+           <h1 className="text-3xl font-bold text-slate-800 mb-3">Chào mừng {tempUser.name}!</h1>
+           <p className="text-slate-600 text-lg">Vui lòng chọn vai trò của bạn để chúng tôi thiết lập hệ thống.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -93,7 +97,7 @@ export const RoleSelection: React.FC<RoleSelectionProps> = ({ onRoleSelected }) 
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : (
               <>
-                <span>Bắt đầu ngay</span>
+                <span>Hoàn tất đăng ký</span>
                 <ArrowRight className="w-5 h-5" />
               </>
             )}

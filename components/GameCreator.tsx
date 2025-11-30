@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { generateQuizQuestions } from '../services/geminiService';
 import { GameConfig, QuizQuestion, UserRole, SavedGame } from '../types';
 import { authService } from '../services/authService';
+import { storageService } from '../services/storageService';
 import { Loader2, Gamepad2, CheckCircle2, XCircle, Play, Settings2, Sparkles, Trophy, BookOpen, Globe, Atom, History, Users, Plus, Library } from 'lucide-react';
 
 export const GameCreator: React.FC = () => {
@@ -23,167 +24,20 @@ export const GameCreator: React.FC = () => {
   
   // Tab State for Teachers: 'create' | 'library'
   const [activeTab, setActiveTab] = useState<'create' | 'library'>('create');
+  
+  const [gamesLibrary, setGamesLibrary] = useState<SavedGame[]>([]);
 
   useEffect(() => {
     const user = authService.getCurrentUser();
     if (user && user.role) {
         setUserRole(user.role);
-        // If student, default to library view (conceptually, though UI handles it)
         if (user.role === UserRole.STUDENT) setActiveTab('library');
     }
+    
+    // Load games from storage
+    const games = storageService.getGames();
+    setGamesLibrary(games);
   }, []);
-
-  // PRE-MADE GAMES DATA
-  const PREMADE_GAMES: SavedGame[] = [
-      {
-          id: 'game-gdcd-6',
-          topic: 'GDCD 6: Yêu thương con người',
-          grade: 'Lớp 6',
-          difficulty: 'Dễ',
-          questionCount: 5,
-          createdAt: new Date().toISOString(),
-          questions: [
-              {
-                  question: "Hành vi nào dưới đây thể hiện tình yêu thương con người?",
-                  options: ["Thờ ơ trước nỗi đau của người khác", "Giúp đỡ người gặp khó khăn hoạn nạn", "Chỉ quan tâm đến lợi ích bản thân", "Cười đùa khi bạn bị ngã"],
-                  correctAnswer: "Giúp đỡ người gặp khó khăn hoạn nạn",
-                  explanation: "Yêu thương con người là quan tâm, giúp đỡ, làm những điều tốt đẹp cho người khác, nhất là những người gặp khó khăn, hoạn nạn."
-              },
-              {
-                  question: "Câu tục ngữ nào sau đây nói về tình yêu thương con người?",
-                  options: ["Có công mài sắt, có ngày nên kim", "Lá lành đùm lá rách", "Uống nước nhớ nguồn", "Siêng năng cần cù"],
-                  correctAnswer: "Lá lành đùm lá rách",
-                  explanation: "Câu tục ngữ 'Lá lành đùm lá rách' khuyên chúng ta phải biết cưu mang, giúp đỡ lẫn nhau."
-              },
-              {
-                  question: "Trái với yêu thương con người là gì?",
-                  options: ["Đoàn kết", "Nhân ái", "Vô cảm, độc ác", "Vị tha"],
-                  correctAnswer: "Vô cảm, độc ác",
-                  explanation: "Trái với yêu thương là sự vô cảm, thờ ơ, độc ác, làm hại người khác."
-              },
-              {
-                  question: "Ý nghĩa của tình yêu thương con người là gì?",
-                  options: ["Làm cho xã hội trở nên hỗn loạn", "Giúp con người thêm xa cách", "Làm cho cuộc sống tốt đẹp, hạnh phúc hơn", "Chỉ mang lại phiền phức"],
-                  correctAnswer: "Làm cho cuộc sống tốt đẹp, hạnh phúc hơn",
-                  explanation: "Tình yêu thương giúp gắn kết mọi người, làm cho xã hội văn minh và cuộc sống hạnh phúc hơn."
-              },
-               {
-                  question: "Khi thấy bạn bị bắt nạt, em nên làm gì?",
-                  options: ["Đứng xem và cổ vũ", "Bỏ đi coi như không thấy", "Can ngăn hoặc báo cho thầy cô, người lớn", "Tham gia bắt nạt cùng"],
-                  correctAnswer: "Can ngăn hoặc báo cho thầy cô, người lớn",
-                  explanation: "Hành động đúng đắn là bảo vệ bạn bè, thể hiện sự quan tâm và trách nhiệm."
-              }
-          ]
-      },
-      {
-          id: 'game-khtn-6',
-          topic: 'KHTN 6: Các thể của chất',
-          grade: 'Lớp 6',
-          difficulty: 'Trung bình',
-          questionCount: 4,
-          createdAt: new Date().toISOString(),
-          questions: [
-              {
-                  question: "Chất ở thể nào có hình dạng và thể tích xác định?",
-                  options: ["Thể rắn", "Thể lỏng", "Thể khí", "Cả 3 thể"],
-                  correctAnswer: "Thể rắn",
-                  explanation: "Các hạt trong chất rắn liên kết chặt chẽ nên có hình dạng và thể tích xác định."
-              },
-              {
-                  question: "Nước đá thuộc thể nào?",
-                  options: ["Lỏng", "Khí", "Rắn", "Plasma"],
-                  correctAnswer: "Rắn",
-                  explanation: "Nước đá là trạng thái đông đặc của nước, thuộc thể rắn."
-              },
-              {
-                  question: "Quá trình chuyển từ thể lỏng sang thể hơi gọi là gì?",
-                  options: ["Sự nóng chảy", "Sự đông đặc", "Sự bay hơi", "Sự ngưng tụ"],
-                  correctAnswer: "Sự bay hơi",
-                  explanation: "Bay hơi là quá trình chất chuyển từ trạng thái lỏng sang trạng thái khí (hơi)."
-              },
-              {
-                  question: "Không khí xung quanh chúng ta chủ yếu ở thể gì?",
-                  options: ["Rắn", "Lỏng", "Khí", "Dẻo"],
-                  correctAnswer: "Khí",
-                  explanation: "Không khí là hỗn hợp nhiều chất khí (Oxy, Nitơ...)."
-              }
-          ]
-      },
-      {
-          id: 'game-hist-7',
-          topic: 'Lịch sử 7: Nước Đại Cồ Việt',
-          grade: 'Lớp 7',
-          difficulty: 'Khó',
-          questionCount: 4,
-          createdAt: new Date().toISOString(),
-          questions: [
-              {
-                  question: "Ai là người dẹp loạn 12 sứ quân, thống nhất đất nước?",
-                  options: ["Ngô Quyền", "Đinh Bộ Lĩnh", "Lê Hoàn", "Lý Công Uẩn"],
-                  correctAnswer: "Đinh Bộ Lĩnh",
-                  explanation: "Đinh Bộ Lĩnh đã có công dẹp loạn 12 sứ quân, lên ngôi hoàng đế năm 968."
-              },
-              {
-                  question: "Quốc hiệu nước ta dưới thời Đinh là gì?",
-                  options: ["Vạn Xuân", "Đại Cồ Việt", "Đại Việt", "Đại Nam"],
-                  correctAnswer: "Đại Cồ Việt",
-                  explanation: "Năm 968, Đinh Bộ Lĩnh đặt tên nước là Đại Cồ Việt."
-              },
-              {
-                  question: "Kinh đô của nước Đại Cồ Việt đóng ở đâu?",
-                  options: ["Cổ Loa", "Thăng Long", "Hoa Lư", "Phú Xuân"],
-                  correctAnswer: "Hoa Lư",
-                  explanation: "Kinh đô Hoa Lư thuộc tỉnh Ninh Bình ngày nay, là nơi có địa thế hiểm trở thuận lợi phòng thủ."
-              },
-               {
-                  question: "Vua Đinh Tiên Hoàng đặt niên hiệu là gì?",
-                  options: ["Thái Bình", "Thiên Phúc", "Thuận Thiên", "Hưng Đạo"],
-                  correctAnswer: "Thái Bình",
-                  explanation: "Niên hiệu Thái Bình thể hiện mong ước đất nước yên ổn, không còn chiến tranh."
-              }
-          ]
-      },
-      {
-          id: 'game-eng-voc',
-          topic: 'English: Animals & Nature',
-          grade: 'General',
-          difficulty: 'Easy',
-          questionCount: 5,
-          createdAt: new Date().toISOString(),
-          questions: [
-              {
-                  question: "Which animal is known as the 'King of the Jungle'?",
-                  options: ["Tiger", "Lion", "Elephant", "Giraffe"],
-                  correctAnswer: "Lion",
-                  explanation: "The Lion is traditionally called the King of the Jungle due to its strength and mane."
-              },
-              {
-                  question: "What is the largest mammal in the world?",
-                  options: ["African Elephant", "Blue Whale", "Giraffe", "Hippopotamus"],
-                  correctAnswer: "Blue Whale",
-                  explanation: "The Blue Whale is the largest animal known to have ever lived."
-              },
-              {
-                  question: "Which bird cannot fly?",
-                  options: ["Eagle", "Parrot", "Penguin", "Sparrow"],
-                  correctAnswer: "Penguin",
-                  explanation: "Penguins are flightless birds adapted for swimming in the water."
-              },
-              {
-                  question: "What do bees produce?",
-                  options: ["Milk", "Silk", "Honey", "Wool"],
-                  correctAnswer: "Honey",
-                  explanation: "Bees collect nectar from flowers to produce honey."
-              },
-              {
-                   question: "How many legs does a spider have?",
-                   options: ["6", "8", "10", "12"],
-                   correctAnswer: "8",
-                   explanation: "Spiders are arachnids and have 8 legs, unlike insects which have 6."
-              }
-          ]
-      }
-  ];
 
   const handleGenerate = async () => {
     if (!config.topic) return;
@@ -196,6 +50,17 @@ export const GameCreator: React.FC = () => {
     try {
       const result = await generateQuizQuestions(config);
       setQuestions(result);
+      
+      // Save newly created game automatically
+      const newGame: SavedGame = {
+          id: Date.now().toString(),
+          ...config,
+          questions: result,
+          createdAt: new Date().toISOString()
+      };
+      storageService.saveGame(newGame);
+      setGamesLibrary([newGame, ...gamesLibrary]);
+      
     } catch (e) {
       alert("Lỗi khi tạo câu hỏi. Vui lòng thử lại.");
     } finally {
@@ -244,7 +109,7 @@ export const GameCreator: React.FC = () => {
       if (topic.includes('GDCD')) return <Users className="w-8 h-8 text-pink-500"/>;
       if (topic.includes('KHTN')) return <Atom className="w-8 h-8 text-blue-500"/>;
       if (topic.includes('Lịch sử')) return <History className="w-8 h-8 text-amber-500"/>;
-      if (topic.includes('English')) return <Globe className="w-8 h-8 text-indigo-500"/>;
+      if (topic.includes('English') || topic.includes('Tiếng Anh')) return <Globe className="w-8 h-8 text-indigo-500"/>;
       return <BookOpen className="w-8 h-8 text-slate-500"/>;
   }
 
@@ -264,7 +129,7 @@ export const GameCreator: React.FC = () => {
                   onClick={() => setActiveTab('library')}
                   className={`px-5 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all ${activeTab === 'library' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}
               >
-                  <Library className="w-4 h-4"/> Kho game mẫu
+                  <Library className="w-4 h-4"/> Kho game ({gamesLibrary.length})
               </button>
           </div>
       )}
@@ -295,7 +160,7 @@ export const GameCreator: React.FC = () => {
                     value={config.grade}
                     onChange={(e) => setConfig({ ...config, grade: e.target.value })}
                     className="w-full p-2.5 border border-slate-300 rounded-xl"
-                    placeholder="VD: 5"
+                    placeholder="VD: 6"
                 />
                 </div>
                 <div className="w-full md:w-40">
@@ -348,11 +213,11 @@ export const GameCreator: React.FC = () => {
               )}
 
               <h3 className="font-bold text-slate-700 text-xl mb-4 flex items-center gap-2">
-                  <Gamepad2 className="w-6 h-6 text-purple-600"/> Trò chơi nổi bật
+                  <Gamepad2 className="w-6 h-6 text-purple-600"/> Trò chơi hiện có ({gamesLibrary.length})
               </h3>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-10">
-                  {PREMADE_GAMES.map((game, idx) => (
+                  {gamesLibrary.map((game, idx) => (
                       <div key={idx} className="bg-white rounded-2xl p-6 border-2 border-slate-100 shadow-sm hover:shadow-xl hover:border-purple-200 hover:-translate-y-1 transition-all duration-300 group flex flex-col h-full">
                           <div className="flex items-start justify-between mb-4">
                               <div className="p-3 bg-slate-50 rounded-xl group-hover:bg-purple-50 transition-colors">
@@ -380,6 +245,12 @@ export const GameCreator: React.FC = () => {
                           </button>
                       </div>
                   ))}
+                  {gamesLibrary.length === 0 && (
+                      <div className="col-span-full py-10 text-center text-slate-400 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                          <Gamepad2 className="w-12 h-12 mx-auto mb-2 opacity-50"/>
+                          <p>Chưa có trò chơi nào. Giáo viên hãy tạo game mới!</p>
+                      </div>
+                  )}
               </div>
           </div>
       )}
